@@ -1,28 +1,7 @@
-"""
-Welcome to CROW, the Clerical Resolution Online Widget, an open source project
-designed to help researchers, analysts and statiticians with their clerical
-matching needs once they have linked data together.
+"""The crow script for clustered data.
 
-This is the master CROW python script that can easily be adapted to your linkage
-project using the Config.ini file. To make the CROW work please edit the Config
-file, its easier to read and will save you time!
-
-Once you have adapted the Config file and have tested it. Put this master CROW
-python script along with your adapted config file in a shared common area
-so the rest of your clerical matchers can access it. DONT forget to save this
-file as read-only. And then you are done!
-
-More detail on these steps can be found on the Data Integration Sharepoint,
-including video documentation.
-
-Script was orginally created on Wed May 26 2021
-
-Please get in contact using the below details if you have any questions:
-
-linkage.hub@ons.gov.uk
-
-We would like to acknowledge and thank David Cobbledick and Andrew Sutton for
-reviewing this code.
+Before running the script, please edit the corresponding configuration
+file.
 """
 
 import configparser
@@ -58,14 +37,10 @@ def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
 
 
 class IntroWindow:
-    """
-    intro_window class function - opens a window that prompts the user to
-    choose their matching file.
-
-    """
+    """A window that prompts the user to choose their matching file."""
 
     def __init__(self, root, init_dir, files_info):
-        # Initialise the gui paramaters
+        """Initialise the IntroWindow."""
         root.geometry("400x225")
         root.title("Clerical Matching")
         root.eval("tk::PlaceWindow . center")
@@ -99,15 +74,7 @@ class IntroWindow:
         self.choose_file_button.grid(row=2, column=1, columnspan=1, sticky="new")
 
     def open_dirfinder(self):
-        """
-        Opens a file select window, allows user to choose a file. Ends the GUI.
-
-        Returns
-        -------
-        None.
-
-        """
-        # Open up a window that allows the user to choose a matching file
+        """Open a file select window and close the IntroWindow."""
         self.fileselect = filedialog.askopenfilename(
             initialdir=self.init_dir,
             title="Please select a file:",
@@ -119,14 +86,10 @@ class IntroWindow:
 
 
 class ClericalApp:
-    """
-    ClericalApp class function - opens a window and allows users to clerically review records.
-
-    """
+    """A window and allows users to clerically review records."""
 
     def __init__(self, root, working_file, filename_done, filename_old, config):
-        """Initialise the ClericalApp class."""
-        # Initialise some parameters.
+        """Initialise the ClericalApp."""
         self.root = root
         self.filename_done = filename_done
         self.filename_old = filename_old
@@ -281,8 +244,7 @@ class ClericalApp:
         self.canvas.configure(scrollregion=(x1, y1, x2, bottom))
 
     def draw_button_frame(self):
-        # =====  button_frame - for match/non-match/back buttons
-
+        """Draw the button frame and widgets."""
         self.match_button = tkinter.Button(
             self.button_frame,
             text="Match",
@@ -355,6 +317,7 @@ class ClericalApp:
                 ).split(",")
 
     def draw_tool_frame(self):
+        """Draw the tool frame and widgets."""
         # Configure the grid so the record counter can move to the right
         # of the tool frame.
         self.tool_frame.grid_columnconfigure(9, weight=1)
@@ -441,6 +404,7 @@ class ClericalApp:
             root.destroy()
 
     def draw_recordframe(self, config, working_file):
+        """Draw the record frame and widgets."""
         num_match_cols = 0
         # Create column header labels and place all them on row 1, column n+1
         for n, column_title in enumerate(config.options("column_headers_and_order")):
@@ -560,23 +524,7 @@ class ClericalApp:
                 sep_row += 2
 
     def update_gui(self, config, working_file):
-        """
-        A simple function that updates the different GUI labels based on the
-        records. This function is called whenever the app is interacted with,
-        i.e. when pressing match/non-match/back buttons.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None.
-
-        """
-
-        # # if commentbox specified in config
-
+        """Update the GUI labels based on the records."""
         # clear recordframe
         for widget in self.record_frame.winfo_children():
             widget.destroy()
@@ -609,14 +557,7 @@ class ClericalApp:
             self.show_hide_differences(0)
 
     def make_text_bold(self, config, working_file):
-        """
-        Makes the text bold or not
-
-        Returns
-        -------
-        None.
-
-        """
+        """Toggle text boldness."""
         if not self.text_bold_boolean:
             self.text_bold_boolean = 1
             self.text_bold = "bold"
@@ -629,14 +570,7 @@ class ClericalApp:
         self.update_gui(config, working_file)
 
     def get_matches(self):
-        """
-        A function that generates a string based on the matches identified in a cluster.
-
-        Returns
-        -------
-        None.
-
-        """
+        """Create a string of matches identified in a cluster."""
         # create, as a local variable, the list of matches within the current cluster
         list_of_matches = []
 
@@ -655,18 +589,13 @@ class ClericalApp:
             self.match_string = self.match_string + temp_string
 
     def current_num_cluster_decisions(self):
-        """
-        Returns the number of records in the currently selected cluster that have been marked
-        as a match.
+        """Get the number of matches in the current cluster.
 
-        Parameters
-        ----------
-        None
-
-        Return
+        Returns
         -------
-        current_num_cluster_decisions: integer
-
+        int
+            The number of records in the currently selected cluster that
+            have been marked as a match.
         """
         # list containing all record IDs for records marked as matches in current cluster
         current_cluster_decisions = [
@@ -681,18 +610,15 @@ class ClericalApp:
         return current_num_cluster_decisions
 
     def update_df(self, event):
-        """
-        Updates the dataframe with the matching outcome when the match button is selected
+        """Update the DataFrame with the matching outcome.
+
+        Runs when the match button is selected.
 
         Parameters
         ----------
-        event : integer
-            1 if match button pressed by user, 0 if no more matches button pressed
-
-        Return
-        -------
-        None.
-
+        event : int
+            1 if the match button is pressed by user, 0 if the no more
+            matches button is pressed.
         """
         # create a list of checkboxes ticked by the user
         checkboxes_selected = self.match_string.split(",")
@@ -756,14 +682,7 @@ class ClericalApp:
                         working_file.loc[i, "Comments"] = self.comment_entry.get()
 
     def go_back(self):
-        """
-        A function that goes back to the previous record.
-
-        Returns
-        -------
-        None.
-
-        """
+        """Go back to the previous cluster."""
         # get the number of decisions made in current cluster
         num_decisions = self.current_num_cluster_decisions()
 
@@ -802,7 +721,7 @@ class ClericalApp:
         """Tick every enabled row checkbox for the current cluster.
 
         Disabled checkboxes (rows where "Match" value is already
-        population) are left unchanged.
+        populated) are left unchanged.
         """
         for i in range(len(self.display_indexes)):
             checkbutton = getattr(self, f"checkbutton{i}")
@@ -810,17 +729,19 @@ class ClericalApp:
                 checkbutton.select()
 
     def check_matching_done(self):
-        """
-        This function checks if the number of iterations is greater than the number of
+        """Check if all clusters have a match decision.
+
+        Checks if the number of iterations is greater than the number of
         rows; and breaks the loop if so.
 
         Returns
         -------
-        Boolean value, this dictates whether to stop displaying any more records
-        and close the app or continue updating the app
-        1 = Stop The GUI
-        0 = Continue updating the GUI
+        bool
+            Dictates whether to stop displaying any more records and
+            close the app or continue updating the app:
 
+            - 1 = Stop the GUI.
+            - 0 = Continue updating the GUI.
         """
         # Query whether the current record matches the total number of records
         if self.cluster_index > (self.num_clusters - 1):
@@ -838,19 +759,7 @@ class ClericalApp:
             return 0
 
     def save_and_close(self):
-        """
-        This function saves the working_file dataframe and closes the GUI
-
-        Parameters
-        ----------
-        filepath : string type
-            This should be the exact directory that will be saved.
-
-        Returns
-        -------
-        None.
-
-        """
+        """Save the working_file DataFrame and close the GUI."""
         try:
             # Check whether matching has now finished (i.e. they have completed all records)
             if self.cluster_index == (self.num_clusters):
@@ -874,17 +783,7 @@ class ClericalApp:
             )
 
     def show_hide_differences(self, toggle):
-        """
-        Parameters
-        ----------
-        toggle : TYPE
-            A variable to indicate if the show-hide-differences is already on.
-
-        Returns
-        -------
-        None.
-
-        """
+        """Toggle highlight of record value differences."""
         if toggle == 0:
             # make show show diff variable 1 so that next time this function is
             # called it will remove tags
@@ -998,23 +897,18 @@ class ClericalApp:
             self.show_hide_diff = 0
 
     def update_index(self, event):
-        """
-        This function updates the overall index variable which cycles through
-        the Clerical Matching (CM) file. Additional functonality is directing
-        to other functions to update the CM file and finally updating the GUI
-        the next record to be clerically matched.
+        """Update the index that cycles through the DataFrame.
+
+        This function updates the overall index variable which cycles
+        through the clerical matching file. Additional functionality is
+        directing to other functions to update the file and finally
+        updating the GUI with the next record to be clerically matched.
 
         Parameters
         ----------
         event : int - boolean
-            This determines where to add a 1 or a 0 to the df
-
-        Returns
-        -------
-        None.
-
+            Determines where to add a 1 or a 0 to the DataFrame.
         """
-
         # Update the list of matching record IDs
         self.get_matches()
 
@@ -1058,20 +952,12 @@ class ClericalApp:
                 self.update_gui(config, working_file)
 
     def change_text_size(self, size_change):
-        """
-        This function will increase or decrease the size of the text. It then
-        updates the GUI.
-        It also changes the size of the window to fit the text.
+        """Change the size of the text.
 
         Parameters
         ----------
         size_change : int - boolean
-            Will change the text size based on argument passed.
-
-        Returns
-        -------
-        None.
-
+            By how much should the text size change?
         """
         # depending on the argument passed - increase/decrease text size/geometry paramaters
         if size_change:
@@ -1084,11 +970,7 @@ class ClericalApp:
         self.update_gui(config, working_file)
 
     def on_exit(self):
-        """
-        When you click to exit, this function is called, which creates a message
-        box that questions whether the user wants to Exit without saving
-
-        """
+        """Ask if the user wants to exit without saving."""
         # if they click yes
 
         if tkinter.messagebox.askyesno(

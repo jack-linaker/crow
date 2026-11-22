@@ -1,19 +1,7 @@
-"""
-Welcome to CROW, the Clerical Resolution Online Widget, an open source project
-designed to help researchers, analysts and statiticians with their clerical
-matching needs once they have linked data together.
-This is the master CROW python script that can easily be adapted to your linkage
-project using the Config.ini file. To make the CROW work please edit the Config
-file, its easier to read and will save you time!
-Once you have adapted the Config file and have tested it. Put this master CROW
-python script along with your adapted config file in a shared common area
-so the rest of your clerical matchers can access it. DONT forget to save this
-file as read-only. And then you are done!
-More detail on these steps can be found on the Data Integration Sharepoint,
-including video documentation.
-Script was orginally created on Wed May 26 2021
-_________
-We would like to acknowledge and thank David Cobbledick and Andrew Sutton for reviewing this code.
+"""The crow script for pairwise data.
+
+Before running the script, please edit the corresponding configuration
+file.
 """
 
 import configparser
@@ -47,14 +35,10 @@ def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
 
 
 class IntroWindow:
-    """
-    intro_window class function - opens a window that prompts the user to
-    choose their matching file.
-
-    """
+    """A window that prompts the user to choose their matching file."""
 
     def __init__(self, root, init_dir, files_info):
-        # Initialise the gui paramaters
+        """Initialise the IntroWindow."""
         root.geometry("400x225")
         root.title("Clerical Matching")
 
@@ -85,13 +69,7 @@ class IntroWindow:
         self.choose_file_button.grid(row=2, column=1, columnspan=1, sticky="new")
 
     def open_dirfinder(self):
-        """
-        Opens a file select window, allows user to choose a file. Ends the GUI.
-        Returns
-        -------
-        None.
-        """
-        # Open up a window that allows the user to choose a matching file
+        """Open a file select window and close the IntroWindow."""
         self.fileselect = filedialog.askopenfilename(
             initialdir=self.init_dir,
             title="Please select a file:",
@@ -103,14 +81,10 @@ class IntroWindow:
 
 
 class ClericalApp:
-    """
-    ClericalApp class function - opens a window and allows users to clerically review records.
-
-    """
+    """A window and allows users to clerically review records."""
 
     def __init__(self, root, working_file, filename_done, filename_old, config):
-        """Initialise the ClericalApp class."""
-        # Initialise some parameters.
+        """Initialise the ClericalApp."""
         self.root = root
         self.filename_done = filename_done
         self.filename_old = filename_old
@@ -238,6 +212,7 @@ class ClericalApp:
         self.canvas.configure(scrollregion=(x1, y1, x2, bottom))
 
     def draw_record_frame(self):
+        """Draw the record frame and widgets."""
         row_adder = 0
         separator_adder = 2
 
@@ -398,6 +373,7 @@ class ClericalApp:
         # =====  record_frame
 
     def draw_button_frame(self):
+        """Draw the button frame and widgets."""
         # Match/Non-Match buttons
         self.match_button = tkinter.Button(
             self.button_frame,
@@ -452,6 +428,7 @@ class ClericalApp:
         # =====  toolFrame
 
     def draw_tool_frame(self):
+        """Draw the tool frame and widgets."""
         # Configure the grid so the record counter can move to the right
         # of the tool frame.
         self.toolFrame.grid_columnconfigure(9, weight=1)
@@ -534,6 +511,7 @@ class ClericalApp:
         self.counter_matches.grid(row=0, column=9, padx=10, sticky="e")
 
     def show_hide_differences(self):
+        """Toggle highlight of record value differences."""
         if not self.show_hide_diff:
             # make show show diff variable 1 so that next time this function is
             # called it will remove tags
@@ -647,12 +625,7 @@ class ClericalApp:
                     exec(f"self.{key}.tag_remove('{vals}','1.0','end')")
 
     def make_text_bold(self):
-        """
-        Makes the text bold or not
-        Returns
-        -------
-        None.
-        """
+        """Toggle text boldness."""
         if not self.text_bold_boolean:
             self.text_bold_boolean = 1
             self.text_bold = "bold"
@@ -664,18 +637,7 @@ class ClericalApp:
         self.update_gui()
 
     def update_gui(self):
-        """
-        A simple function that updates the different GUI labels based on the
-        records.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None.
-        """
+        """Update the GUI labels based on the records."""
         if self.check_matching_done() == 0:
             # configure the non-iterable labels
             for non_iter_columns in self.non_iterated_labels:
@@ -728,14 +690,11 @@ class ClericalApp:
             working_file.at[self.record_index, "Comments"] = self.comment_entry.get()
 
     def save_at_checkpoint(self):
-        """
-        This function saves the data every at an interval defined in the congig file (num_records_checkpoint).
-        This back up the data to that point.
-        Returns
-        -------
-        None.
-        """
+        """Save the data at a given interval.
 
+        The interval is defined in the config file
+        (num_records_checkpoint).
+        """
         # check whether the record_index is a multiple of recods_per_checkpoint & record_index is less than total num records
         if (self.record_index % self.records_per_checkpoint == 0) & (
             self.record_index < self.num_records
@@ -758,15 +717,19 @@ class ClericalApp:
             pass
 
     def check_matching_done(self):
-        """
-        This function checks if the number of iterations is greater than the number of
+        """Check if all record pairs have a match decision.
+
+        Checks if the number of iterations is greater than the number of
         rows; and breaks the loop if so.
+
         Returns
         -------
-        Boolean value, this dictates whether to stop displaying any more records
-        and close the app or continue updating the app
-        1 = Stop The GUI
-        0 = Continue updating the GUI
+        bool
+            Dictates whether to stop displaying any more records and
+            close the app or continue updating the app:
+
+            - 1 = Stop the GUI.
+            - 0 = Continue updating the GUI.
         """
         # Query whether the current record matches the total number of records (end of the terminal)
         if self.record_index > (self.num_records - 1):
@@ -784,16 +747,7 @@ class ClericalApp:
             return 0
 
     def save_and_close(self):
-        """
-        This function saves the working_file dataframe and closes the GUI
-        Parameters
-        ----------
-        filepath : string type
-            This should be the exact directory that will be saved.
-        Returns
-        -------
-        None.
-        """
+        """Save the working_file DataFrame and close the GUI."""
         # Check whether matching has now finished (i.e. they have completed all records)
         if self.record_index == (self.num_records):
             # if matching is now complete rename the file
@@ -811,19 +765,17 @@ class ClericalApp:
         root.destroy()
 
     def update_index(self, event):
-        """
-        This function updates the overall index variable which cycles through
-        the Clerical Matching (CM) file. Additional functonality is directing
-        to other functions to update the CM file and finally updating the GUI
-        the next record to be clerically matched.
+        """Update the index that cycles through the DataFrame.
+
+        This function updates the overall index variable which cycles
+        through the clerical matching file. Additional functionality is
+        directing to other functions to update the file and finally
+        updating the GUI with the next record to be clerically matched.
 
         Parameters
         ----------
         event : int - boolean
-            This determines where to add a 1 or a 0 to the df
-        Returns
-        -------
-        None.
+            Determines where to add a 1 or a 0 to the DataFrame.
         """
         # Update the Match Column with the Matchers Choice
         self.update_df(event)
@@ -845,17 +797,7 @@ class ClericalApp:
             self.update_gui()
 
     def go_back(self):
-        """
-        This function allows users to go back through records and change any of their matching decisions
-
-        Parameters
-        ----------
-        None
-        Returns
-        -------
-        None.
-
-        """
+        """Go back to the previous record pair."""
         # If they have reached the end of matching
         if self.record_index == len(working_file):
             # Take away the Matching is finished message
@@ -879,17 +821,12 @@ class ClericalApp:
             pass
 
     def change_text_size(self, size_change):
-        """
-        This function will increase or decrease the size of the text. It then
-        updates the GUI.
-        It also changes the size of the window to fit the text.
+        """Change the size of the text.
+
         Parameters
         ----------
         size_change : int - boolean
-            Will change the text size based on argument passed.
-        Returns
-        -------
-        None.
+            By how much should the text size change?
         """
         # depending on the argument passed - increase or decrease the text size/geometry paramaters
         if size_change:
@@ -903,11 +840,7 @@ class ClericalApp:
         self.update_gui()
 
     def on_exit(self):
-        """
-        When you click to exit, this function is called, which creates a message
-        box that questions whether the user wants to Exit without saving
-
-        """
+        """Ask if the user wants to exit without saving."""
         # if they click yes
         if tkinter.messagebox.askyesno(
             "Exit", "Are you sure you want to exit WITHOUT saving?"
