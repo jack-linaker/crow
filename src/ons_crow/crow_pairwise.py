@@ -37,18 +37,13 @@ def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
 class IntroWindow(tk.Tk):
     """A window that prompts the user to choose their matching file."""
 
-    def __init__(self, init_dir, files_info) -> None:
+    def __init__(self) -> None:
         """Initialise the IntroWindow."""
         super().__init__()
         self.geometry("400x225")
         self.title("Clerical Matching")
         self.eval("tk::PlaceWindow . center")
 
-        # initialise some variables - what are these used for?
-        self.init_dir = init_dir
-        self.files_info = files_info
-
-        # initialise the frame
         self.content = ttk.Frame(self)
         self.frame = ttk.Frame(
             self.content, borderwidth=5, relief="ridge", width=500, height=300
@@ -56,7 +51,6 @@ class IntroWindow(tk.Tk):
         self.content.grid(column=0, row=0)
         self.frame.grid(column=0, row=0, columnspan=5, rowspan=5)
 
-        # create some widgets and place them on the gui
         self.intro_text = ttk.Label(
             self.content,
             text='Welcome to the Clerical Matching Application.\nPlease click "Choose '
@@ -65,7 +59,6 @@ class IntroWindow(tk.Tk):
         )
         self.intro_text.grid(row=1, column=0, columnspan=4)
 
-        # create the button
         self.choose_file_button = ttk.Button(
             self.content, text="Choose File", command=self.select_file
         )
@@ -73,11 +66,7 @@ class IntroWindow(tk.Tk):
 
     def select_file(self) -> None:
         """Open a file select window and close the IntroWindow."""
-        self.fileselect = filedialog.askopenfilename(
-            initialdir=self.init_dir,
-            title="Please select a file:",
-            filetypes=self.files_info,
-        )
+        self.fileselect = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")])
         self.destroy()
 
 
@@ -895,17 +884,10 @@ if __name__ == "__main__":
     config = configparser.ConfigParser()
     config.read("config_pairwise.ini")
 
-    # Get the initial directory folder
-    initdir = config["matching_files_details"]["file_pathway"]
-
-    # specify file types - this will only show these files when the
-    # dialog box opens up
-    filetypes = (("csv files", "*.csv"),)
-
     # grab user credentials
     user = getpass.getuser()
 
-    intro = IntroWindow(initdir, filetypes)
+    intro = IntroWindow()
     intro.mainloop()
 
     # ------
