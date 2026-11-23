@@ -36,21 +36,22 @@ def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
     return blanks[0]
 
 
-class IntroWindow:
+class IntroWindow(tk.Tk):
     """A window that prompts the user to choose their matching file."""
 
-    def __init__(self, root, init_dir, files_info):
+    def __init__(self, init_dir, files_info):
         """Initialise the IntroWindow."""
-        root.geometry("400x225")
-        root.title("Clerical Matching")
-        root.eval("tk::PlaceWindow . center")
+        super().__init__()
+        self.geometry("400x225")
+        self.title("Clerical Matching")
+        self.eval("tk::PlaceWindow . center")
 
         # initialise some variables - what are these used for?
         self.init_dir = init_dir
         self.files_info = files_info
 
         # initialise the frame
-        self.content = ttk.Frame(root)
+        self.content = ttk.Frame(self)
         self.frame = ttk.Frame(
             self.content, borderwidth=5, relief="ridge", width=500, height=300
         )
@@ -60,10 +61,8 @@ class IntroWindow:
         # create some widgets and place them on the gui
         self.intro_text = ttk.Label(
             self.content,
-            text=(
-                "Welcome to the Clerical Matching Application.\nPlease click "
-                '"Choose File" to select your file\nand begin matching.'
-            ),
+            text='Welcome to the Clerical Matching Application.\nPlease click "Choose '
+            'File" to select your file\nand begin matching.',
             font="Helvetica 10",
         )
         self.intro_text.grid(row=1, column=0, columnspan=4)
@@ -83,7 +82,7 @@ class IntroWindow:
         )
 
         # close down intro_window
-        root.destroy()
+        self.destroy()
 
 
 class ClericalApp:
@@ -1043,14 +1042,8 @@ if __name__ == "__main__":
     # grab user credentials
     user = getpass.getuser()
 
-    # ===================== Open Intro GUI
-    # Open a file pen dialog box, allow user to choose file, then grab
-    # user credentials
-    root = tk.Tk()
-    # Run the Intro GUI
-    intro = IntroWindow(root, initdir, filetypes)
-
-    root.mainloop()
+    intro = IntroWindow(initdir, filetypes)
+    intro.mainloop()
 
     # END OF STEP 1
 
