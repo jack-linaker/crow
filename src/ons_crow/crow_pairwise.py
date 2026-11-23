@@ -67,19 +67,17 @@ class IntroWindow(tk.Tk):
 
         # create the button
         self.choose_file_button = ttk.Button(
-            self.content, text="Choose File", command=self.open_dirfinder
+            self.content, text="Choose File", command=self.select_file
         )
         self.choose_file_button.grid(row=2, column=1, columnspan=1, sticky="new")
 
-    def open_dirfinder(self) -> None:
+    def select_file(self) -> None:
         """Open a file select window and close the IntroWindow."""
         self.fileselect = filedialog.askopenfilename(
             initialdir=self.init_dir,
             title="Please select a file:",
             filetypes=self.files_info,
         )
-
-        # close down intro_window
         self.destroy()
 
 
