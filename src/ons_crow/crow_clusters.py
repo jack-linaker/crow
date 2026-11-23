@@ -70,7 +70,7 @@ class IntroWindow:
 
         # create the button
         self.choose_file_button = ttk.Button(
-            self.content, text="Choose File", command=lambda: self.open_dirfinder()
+            self.content, text="Choose File", command=self.open_dirfinder
         )
         self.choose_file_button.grid(row=2, column=1, columnspan=1, sticky="new")
 
@@ -271,7 +271,7 @@ class ClericalApp:
             self.button_frame,
             text="Back",
             font=f"Helvetica {self.text_size}",
-            command=lambda: self.go_back(),
+            command=self.go_back,
         )
         self.back_button.grid(row=0, column=2, columnspan=1, padx=15, pady=10)
 
@@ -384,7 +384,7 @@ class ClericalApp:
             self.tool_frame,
             text="Save and Close",
             font=f"Helvetica {self.text_size}",
-            command=lambda: self.save_and_close(),
+            command=self.save_and_close,
         )
         self.save_button.grid(row=0, column=8, sticky="e", padx=5, pady=5)
 
