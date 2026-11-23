@@ -37,7 +37,7 @@ def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
 class IntroWindow(tk.Tk):
     """A window that prompts the user to choose their matching file."""
 
-    def __init__(self, init_dir, files_info):
+    def __init__(self, init_dir, files_info) -> None:
         """Initialise the IntroWindow."""
         super().__init__()
         self.geometry("400x225")
@@ -71,7 +71,7 @@ class IntroWindow(tk.Tk):
         )
         self.choose_file_button.grid(row=2, column=1, columnspan=1, sticky="new")
 
-    def open_dirfinder(self):
+    def open_dirfinder(self) -> None:
         """Open a file select window and close the IntroWindow."""
         self.fileselect = filedialog.askopenfilename(
             initialdir=self.init_dir,
@@ -86,7 +86,7 @@ class IntroWindow(tk.Tk):
 class ClericalApp:
     """A window and allows users to clerically review records."""
 
-    def __init__(self, root, working_file, filename_done, filename_old, config):
+    def __init__(self, root, working_file, filename_done, filename_old, config) -> None:
         """Initialise the ClericalApp."""
         self.root = root
         self.filename_done = filename_done
@@ -214,7 +214,7 @@ class ClericalApp:
         bottom = max(y2, canvas_height)
         self.canvas.configure(scrollregion=(x1, y1, x2, bottom))
 
-    def draw_record_frame(self):
+    def draw_record_frame(self) -> None:
         """Draw the record frame and widgets."""
         row_adder = 0
         separator_adder = 2
@@ -225,7 +225,7 @@ class ClericalApp:
             )
 
             exec(
-                f'self.{name_of_dataset}.grid(row=3+{row_adder}, column=0, columnspan=1, padx=10, pady=3, sticky = "w")'
+                f'self.{name_of_dataset}.grid(row=3+{row_adder}, column=0, columnspan=1, padx=10, pady=3, sticky="w")'
             )
 
             exec(
@@ -386,7 +386,7 @@ class ClericalApp:
 
         # =====  record_frame
 
-    def draw_button_frame(self):
+    def draw_button_frame(self) -> None:
         """Draw the button frame and widgets."""
         # Match/Non-Match buttons
         self.match_button = tk.Button(
@@ -441,7 +441,7 @@ class ClericalApp:
 
         # =====  toolFrame
 
-    def draw_tool_frame(self):
+    def draw_tool_frame(self) -> None:
         """Draw the tool frame and widgets."""
         # Configure the grid so the record counter can move to the right
         # of the tool frame.
@@ -524,7 +524,7 @@ class ClericalApp:
         )
         self.counter_matches.grid(row=0, column=9, padx=10, sticky="e")
 
-    def show_hide_differences(self):
+    def show_hide_differences(self) -> None:
         """Toggle highlight of record value differences."""
         if not self.show_hide_diff:
             # make show show diff variable 1 so that next time this
@@ -644,7 +644,7 @@ class ClericalApp:
                 for vals in self.difference_col_label_names[key]:
                     exec(f'self.{key}.tag_remove("{vals}", "1.0", "end")')
 
-    def make_text_bold(self):
+    def make_text_bold(self) -> None:
         """Toggle text boldness."""
         if not self.text_bold_boolean:
             self.text_bold_boolean = 1
@@ -656,7 +656,7 @@ class ClericalApp:
 
         self.update_gui()
 
-    def update_gui(self):
+    def update_gui(self) -> None:
         """Update the GUI labels based on the records."""
         if self.check_matching_done() == 0:
             # configure the non-iterable labels
@@ -710,7 +710,7 @@ class ClericalApp:
         if int(config["custom_settings"]["commentbox"]):
             working_file.at[self.record_index, "Comments"] = self.comment_entry.get()
 
-    def save_at_checkpoint(self):
+    def save_at_checkpoint(self) -> None:
         """Save the data at a given interval.
 
         The interval is defined in the config file
@@ -772,7 +772,7 @@ class ClericalApp:
         else:
             return 0
 
-    def save_and_close(self):
+    def save_and_close(self) -> None:
         """Save the working_file DataFrame and close the GUI."""
         # Check whether matching has now finished (i.e. they have
         # completed all records)
@@ -791,7 +791,7 @@ class ClericalApp:
         # close down the app
         root.destroy()
 
-    def update_index(self, event):
+    def update_index(self, event) -> None:
         """Update the index that cycles through the DataFrame.
 
         This function updates the overall index variable which cycles
@@ -824,7 +824,7 @@ class ClericalApp:
             # Update the GUI labels
             self.update_gui()
 
-    def go_back(self):
+    def go_back(self) -> None:
         """Go back to the previous record pair."""
         # If they have reached the end of matching
         if self.record_index == len(working_file):
@@ -848,7 +848,7 @@ class ClericalApp:
         elif self.record_index == 0:
             pass
 
-    def change_text_size(self, size_change):
+    def change_text_size(self, size_change) -> None:
         """Change the size of the text.
 
         Parameters
@@ -868,7 +868,7 @@ class ClericalApp:
         # clear recordframe
         self.update_gui()
 
-    def on_exit(self):
+    def on_exit(self) -> None:
         """Ask if the user wants to exit without saving."""
         # if they click yes
         if messagebox.askyesno("Exit", "Are you sure you want to exit WITHOUT saving?"):

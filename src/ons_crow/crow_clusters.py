@@ -39,7 +39,7 @@ def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
 class IntroWindow(tk.Tk):
     """A window that prompts the user to choose their matching file."""
 
-    def __init__(self, init_dir, files_info):
+    def __init__(self, init_dir, files_info) -> None:
         """Initialise the IntroWindow."""
         super().__init__()
         self.geometry("400x225")
@@ -73,7 +73,7 @@ class IntroWindow(tk.Tk):
         )
         self.choose_file_button.grid(row=2, column=1, columnspan=1, sticky="new")
 
-    def open_dirfinder(self):
+    def open_dirfinder(self) -> None:
         """Open a file select window and close the IntroWindow."""
         self.fileselect = filedialog.askopenfilename(
             initialdir=self.init_dir,
@@ -88,7 +88,7 @@ class IntroWindow(tk.Tk):
 class ClericalApp:
     """A window and allows users to clerically review records."""
 
-    def __init__(self, root, working_file, filename_done, filename_old, config):
+    def __init__(self, root, working_file, filename_done, filename_old, config) -> None:
         """Initialise the ClericalApp."""
         self.root = root
         self.filename_done = filename_done
@@ -247,7 +247,7 @@ class ClericalApp:
         bottom = max(y2, canvas_height)
         self.canvas.configure(scrollregion=(x1, y1, x2, bottom))
 
-    def draw_button_frame(self):
+    def draw_button_frame(self) -> None:
         """Draw the button frame and widgets."""
         self.match_button = tk.Button(
             self.button_frame,
@@ -320,7 +320,7 @@ class ClericalApp:
                     config["custom_settings"]["comment_values"]
                 ).split(",")
 
-    def draw_tool_frame(self):
+    def draw_tool_frame(self) -> None:
         """Draw the tool frame and widgets."""
         # Configure the grid so the record counter can move to the right
         # of the tool frame.
@@ -407,7 +407,7 @@ class ClericalApp:
             # Close down the application.
             root.destroy()
 
-    def draw_recordframe(self, config, working_file):
+    def draw_recordframe(self, config, working_file) -> None:
         """Draw the record frame and widgets."""
         num_match_cols = 0
         # Create column header labels and place all them on row 1,
@@ -526,7 +526,7 @@ class ClericalApp:
                 row_num += 2
                 sep_row += 2
 
-    def update_gui(self, config, working_file):
+    def update_gui(self, config, working_file) -> None:
         """Update the GUI labels based on the records."""
         # clear recordframe
         for widget in self.record_frame.winfo_children():
@@ -559,7 +559,7 @@ class ClericalApp:
         if self.show_hide_diff == 1:
             self.show_hide_differences(0)
 
-    def make_text_bold(self, config, working_file):
+    def make_text_bold(self, config, working_file) -> None:
         """Toggle text boldness."""
         if not self.text_bold_boolean:
             self.text_bold_boolean = 1
@@ -572,7 +572,7 @@ class ClericalApp:
         # update the gui
         self.update_gui(config, working_file)
 
-    def get_matches(self):
+    def get_matches(self) -> None:
         """Create a string of matches identified in a cluster."""
         # create, as a local variable, the list of matches within the
         # current cluster
@@ -617,7 +617,7 @@ class ClericalApp:
 
         return current_num_cluster_decisions
 
-    def update_df(self, event):
+    def update_df(self, event) -> None:
         """Update the DataFrame with the matching outcome.
 
         Runs when the match button is selected.
@@ -697,7 +697,7 @@ class ClericalApp:
                     if int(config["custom_settings"]["commentbox"]):
                         working_file.loc[i, "Comments"] = self.comment_entry.get()
 
-    def go_back(self):
+    def go_back(self) -> None:
         """Go back to the previous cluster."""
         # get the number of decisions made in current cluster
         num_decisions = self.current_num_cluster_decisions()
@@ -777,7 +777,7 @@ class ClericalApp:
         else:
             return 0
 
-    def save_and_close(self):
+    def save_and_close(self) -> None:
         """Save the working_file DataFrame and close the GUI."""
         try:
             # Check whether matching has now finished (i.e. they have
@@ -804,7 +804,7 @@ class ClericalApp:
                 "close that program."
             )
 
-    def show_hide_differences(self, toggle):
+    def show_hide_differences(self, toggle) -> None:
         """Toggle highlight of record value differences."""
         if toggle == 0:
             # make show show diff variable 1 so that next time this
@@ -923,7 +923,7 @@ class ClericalApp:
 
             self.show_hide_diff = 0
 
-    def update_index(self, event):
+    def update_index(self, event) -> None:
         """Update the index that cycles through the DataFrame.
 
         This function updates the overall index variable which cycles
@@ -983,7 +983,7 @@ class ClericalApp:
                 # Update the GUI
                 self.update_gui(config, working_file)
 
-    def change_text_size(self, size_change):
+    def change_text_size(self, size_change) -> None:
         """Change the size of the text.
 
         Parameters
@@ -1002,7 +1002,7 @@ class ClericalApp:
         # update the gui
         self.update_gui(config, working_file)
 
-    def on_exit(self):
+    def on_exit(self) -> None:
         """Ask if the user wants to exit without saving."""
         # if they click yes
 
