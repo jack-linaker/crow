@@ -61,7 +61,8 @@ class IntroWindow:
         self.intro_text = ttk.Label(
             self.content,
             text=(
-                'Welcome to the Clerical Matching Application. \nPlease click "Choose File" to select your file \nand begin matching.'
+                "Welcome to the Clerical Matching Application.\nPlease click "
+                '"Choose File" to select your file\nand begin matching.'
             ),
             font="Helvetica 10",
         )
@@ -174,7 +175,8 @@ class ClericalApp:
         # a counter of the number of checkpoint saves.
         self.checkpointcounter = 0
 
-        # create a sequential cluster id number from the cluster id variable
+        # create a sequential cluster id number from the cluster id
+        # variable
         cluster_var = config["cluster_id_number"]["cluster_id"]
         working_file["cluster_sequential_number"] = pd.factorize(
             working_file[cluster_var]
@@ -195,12 +197,14 @@ class ClericalApp:
         # create a variable to indicate the lumber of cluster id's
         self.num_clusters = len(clusters_to_iterate)
 
-        # get a list of the indices of the records contained within the current cluster.
+        # get a list of the indices of the records contained within the
+        # current cluster.
         self.display_indexes = working_file.index[
             working_file["cluster_sequential_number"] == self.cluster_index
         ].to_list()
 
-        # create a variable that indicates the length of the current cluster
+        # create a variable that indicates the length of the current
+        # cluster
         self.len_current_cluster = len(
             working_file["cluster_sequential_number"] == self.cluster_index
         )
@@ -221,7 +225,8 @@ class ClericalApp:
         self.show_hide_diff = 0
         # a container to hold the names of all their tags
         self.tags_container = {}
-        # a dictionary containing column headers as keys and items of the first row as values
+        # a dictionary containing column headers as keys and items of
+        # the first row as values
         self.comparison_values = {}
         # A list of all the columns that need comparing.
         self.columns_to_compare = []
@@ -406,9 +411,11 @@ class ClericalApp:
     def draw_recordframe(self, config, working_file):
         """Draw the record frame and widgets."""
         num_match_cols = 0
-        # Create column header labels and place all them on row 1, column n+1
+        # Create column header labels and place all them on row 1,
+        # column n+1
         for n, column_title in enumerate(config.options("column_headers_and_order")):
-            # Remove spaces from the user input and split them into different components
+            # Remove spaces from the user input and split them into
+            # different components
 
             col_header = (
                 config["column_headers_and_order"][column_title]
@@ -417,15 +424,15 @@ class ClericalApp:
             )
 
             exec(
-                f'self.{column_title} = ttk.Label(self.record_frame,text="{col_header[0]}",\
-                                                      font=f"Helvetica {self.text_size} bold")'
+                f'self.{column_title} = ttk.Label(self.record_frame, text="{col_header[0]}", font=f"Helvetica {self.text_size} bold")'
             )
 
             exec(
                 f'self.{column_title}.grid(row=1, column=n + 1, columnspan=1, sticky="w", padx=10, pady=3)'
             )
 
-            # Add the executed self.labels for the column headers to the non_iterated_labels list
+            # Add the executed self.labels for the column headers to the
+            # non_iterated_labels list
             self.non_iterated_labels.append(column_title)
             num_match_cols += 1
 
@@ -472,21 +479,22 @@ class ClericalApp:
 
                 # Enter in the text from the df
                 exec(
-                    f'self.{col_header[0]}row{v}.insert("1.0",working_file["{col_header[0]}"][{display_i}])'
+                    f'self.{col_header[0]}row{v}.insert("1.0", working_file["{col_header[0]}"][{display_i}])'
                 )
 
-                # configure Text so that it is a specified width, font and cant be interacted with
+                # configure Text so that it is a specified width, font
+                # and cant be interacted with
                 exec(
                     f'self.{col_header[0]}row{v}.config(width=len(working_file["{col_header[0]}"][{display_i}]) + 10, font=f"Helvetica {self.text_size} {self.text_bold}", state="disabled")'
                 )
 
                 # grid the text label to the widget.
                 exec(
-                    f'self.{col_header[0]}row{v}.grid(row={row_num}, column={n + 1},columnspan=1,\
-                                                       padx=10, pady=3,sticky="w")'
+                    f'self.{col_header[0]}row{v}.grid(row={row_num}, column={n + 1}, columnspan=1, padx=10, pady=3, sticky="w")'
                 )
 
-                # create a checkbutton and append it to the list of checkbutton variables.
+                # create a checkbutton and append it to the list of
+                # checkbutton variables.
                 exec(f"self.check_{v}= tk.IntVar()")
                 exec(
                     f"self.checkbutton{v}=tk.Checkbutton(self.record_frame, variable=self.check_{v})"
@@ -507,7 +515,8 @@ class ClericalApp:
                 if col_header[0] not in self.columns_to_compare:
                     self.columns_to_compare.append(col_header[0])
 
-                # if match column not populated yet, keep checkbutton clickable
+                # if match column not populated yet, keep checkbutton
+                # clickable
                 if working_file.loc[display_i, "Match"] == "":
                     exec(f'self.checkbutton{v}.config(state="normal")')
 
@@ -566,17 +575,20 @@ class ClericalApp:
 
     def get_matches(self):
         """Create a string of matches identified in a cluster."""
-        # create, as a local variable, the list of matches within the current cluster
+        # create, as a local variable, the list of matches within the
+        # current cluster
         list_of_matches = []
 
-        # add to the list of matches; the index of any that are selected by the checkbox.
+        # add to the list of matches; the index of any that are selected
+        # by the checkbox.
         for v, display_i in enumerate(self.display_indexes):
             status = eval(f"self.check_{v}.get()")
             if status:
                 list_of_matches.append(display_i)
 
-        # creates a string that is the record id's that match; separated by a comma
-        # assign string to global variable self.match_string
+        # Creates a string that is the record id's that match; separated
+        # by a comma. Assign string to global variable
+        # self.match_string.
         for i in list_of_matches:
             temp_string = (
                 str(working_file[config["record_id_col"]["record_id"]][i]) + ","
@@ -592,12 +604,14 @@ class ClericalApp:
             The number of records in the currently selected cluster that
             have been marked as a match.
         """
-        # list containing all record IDs for records marked as matches in current cluster
+        # list containing all record IDs for records marked as matches
+        # in current cluster
         current_cluster_decisions = [
             working_file.loc[i, "Match"] for i in self.display_indexes
         ]
 
-        # counting records as a match if there's something in their corresponding match column
+        # counting records as a match if there's something in their
+        # corresponding match column
         current_num_cluster_decisions = len(
             [record for record in current_cluster_decisions if record != ""]
         )
@@ -622,7 +636,8 @@ class ClericalApp:
         if event == 1:
             # for each record in the current cluster
             for i in self.display_indexes:
-                # if 1 or 0 records are selected, present user with warning
+                # if 1 or 0 records are selected, present user with
+                # warning
                 if len(checkboxes_selected) <= 2:
                     messagebox.showwarning(
                         message="Two or more records must be selected to make a match"
@@ -637,29 +652,35 @@ class ClericalApp:
                         working_file[config["record_id_col"]["record_id"]][i]
                         in self.match_string
                     ):
-                        # append currently selected records' record ids to the match column
+                        # append currently selected records' record ids
+                        # to the match column
                         working_file.loc[i, "Match"] = self.match_string
 
-                        # remove matched records in cluster from list of those not yet matched
+                        # remove matched records in cluster from list of
+                        # those not yet matched
                         try:
                             self.not_matched_yet.remove(i)
 
-                        # for cases where matched records have already been removed (big clusters)
+                        # for cases where matched records have already
+                        # been removed (big clusters)
                         except ValueError:
                             pass
 
                         # if commentbox specified in config
                         if int(config["custom_settings"]["commentbox"]):
-                            # for each row where checkbox selected, append the commentbox contents
+                            # for each row where checkbox selected,
+                            # append the commentbox contents
                             working_file.loc[i, "Comments"] = self.comment_entry.get()
 
-                    # append those not selected by checkbutton to list of those not yet matched
+                    # append those not selected by checkbutton to list
+                    # of those not yet matched
                     else:
                         self.not_matched_yet.append(i)
                 else:
                     pass
 
-            # if there are 1 or 0 records remaining without matching decisions
+            # if there are 1 or 0 records remaining without matching
+            # decisions
             if (len(self.display_indexes) - self.current_num_cluster_decisions()) <= 1:
                 # for this remaining record, mark as a non-match
                 for i in self.not_matched_yet:
@@ -667,7 +688,8 @@ class ClericalApp:
 
         # if non-match button clicked
         else:
-            # mark each record in cluster that has a null match decision as a non-match
+            # mark each record in cluster that has a null match decision
+            # as a non-match
             for i in self.display_indexes:
                 if working_file.loc[i, "Match"] == "":
                     working_file.loc[i, "Match"] = "No match in cluster"
@@ -681,7 +703,8 @@ class ClericalApp:
         # get the number of decisions made in current cluster
         num_decisions = self.current_num_cluster_decisions()
 
-        # update cluster_index IF there are no descisions in current cluster
+        # update cluster_index IF there are no decisions in current
+        # cluster
         if num_decisions == 0:
             self.cluster_index -= 1
             self.display_indexes = working_file.index[
@@ -706,7 +729,8 @@ class ClericalApp:
         self.match_button.config(state="normal")
         self.non_match_button.config(state="normal")
 
-        # handling when user presses back button on the first cluster in the data
+        # handling when user presses back button on the first cluster in
+        # the data
         try:
             self.matchdone.destroy()
         except AttributeError:
@@ -738,7 +762,8 @@ class ClericalApp:
             - 1 = Stop the GUI.
             - 0 = Continue updating the GUI.
         """
-        # Query whether the current record matches the total number of records
+        # Query whether the current record matches the total number of
+        # records
         if self.cluster_index > (self.num_clusters - 1):
             # disable the match and Non-match buttons
             self.match_button.configure(state="disabled")
@@ -756,36 +781,39 @@ class ClericalApp:
     def save_and_close(self):
         """Save the working_file DataFrame and close the GUI."""
         try:
-            # Check whether matching has now finished (i.e. they have completed all records)
+            # Check whether matching has now finished (i.e. they have
+            # completed all records)
             if self.cluster_index == (self.num_clusters):
                 # if matching is now complete rename the file
                 os.rename(self.filename_old, self.filename_done)
                 working_file.to_csv(self.filename_done, index=False)
 
             else:
-                # If not it yet finshed save it using the old file name
+                # If not it yet finished save it using the old file name
                 working_file.to_csv(self.filename_old, index=False)
 
             # close down the app
             root.destroy()
         except PermissionError:
             messagebox.showwarning(
-                message="This clerical sample is already open in another program. Please close that program."
+                message="This clerical sample is already open in another program. "
+                "Please close that program."
             )
 
             print(
-                "\nThis clerical sample is already open in another program. Please close that program."
+                "\nThis clerical sample is already open in another program. Please "
+                "close that program."
             )
 
     def show_hide_differences(self, toggle):
         """Toggle highlight of record value differences."""
         if toggle == 0:
-            # make show show diff variable 1 so that next time this function is
-            # called it will remove tags
+            # make show show diff variable 1 so that next time this
+            # function is called it will remove tags
             self.show_hide_diff = 1
 
-            # For the first row in the cluster: for each column to compare;
-            # add col and value to self.comparisso_values
+            # For the first row in the cluster: for each column to
+            # compare; add col and value to self.comparisso_values
             for col in self.columns_to_compare:
                 self.comparison_values[col] = working_file.loc[
                     self.display_indexes[0], col
@@ -800,25 +828,31 @@ class ClericalApp:
                     current_comparison[col] = working_file.loc[
                         current_comparison_row, col
                     ]
-                    # For the values in datarows that need to be highlighted
+                    # For the values in datarows that need to be
+                    # highlighted
 
-                    # some empty variables to control the flow of the difference indicator
-                    # a list of list to hold start and end of difference value:
+                    # Some empty variables to control the flow of the
+                    # difference indicator: a list of list to hold start
+                    # and end of difference value:
                     char_consistent = []
 
-                    # a list of the start and end value of differences for the current iteration:
+                    # a list of the start and end value of differences
+                    # for the current iteration:
                     container = []
                     string_start = 1
                     string_end = 0
                     count = 0
 
-                    # zip comparison values and current comparison and compare each zipped item
+                    # zip comparison values and current comparison and
+                    # compare each zipped item
                     for char_comparison, char_highlight in zip(
                         self.comparison_values[col], current_comparison[col]
                     ):
-                        # if the comparison char is not the same as the highlighter char
+                        # if the comparison char is not the same as the
+                        # highlighter char
                         if char_comparison != char_highlight:
-                            # if this is the first diff append count to container
+                            # if this is the first diff append count to
+                            # container
                             if string_start:
                                 # start the container values
                                 container.append(count)
@@ -835,26 +869,29 @@ class ClericalApp:
                                 - 1
                             ):
                                 container.append(count + 1)
-                                # pass this start and end values to the overall container
+                                # pass this start and end values to the
+                                # overall container
                                 char_consistent.append(container)
 
                         elif char_comparison == char_highlight:
                             if string_end == string_start:
-                                # add it to the container to complete the char number
-                                # differences
+                                # add it to the container to complete
+                                # the char number differences
                                 container.append(count)
 
                                 # restart this variable
                                 string_start = 1
 
-                                # pass this start and end values to the overall container
+                                # pass this start and end values to the
+                                # overall container
                                 char_consistent.append(container)
 
                                 container = []
                         # increase the count
                         count += 1
 
-                    # for each tag # in char consistent create the tag and save the tag name
+                    # for each tag # in char consistent create the tag
+                    # and save the tag name
                     for tag_adder in range(len(char_consistent)):
                         if col in self.tags_container:
                             temp_val = f"{col}_diff{str(tag_adder)}"
@@ -867,15 +904,11 @@ class ClericalApp:
                             self.tags_container[col] = [f"{col}_diff{str(tag_adder)}"]
 
                         exec(
-                            f'self.{col}row{n + 1}.tag_add(f"{col}_diff{str(tag_adder)}",\
-                                                          f"1.{char_consistent[tag_adder][0]}",\
-                                                          f"1.{char_consistent[tag_adder][-1]}")'
+                            f'self.{col}row{n + 1}.tag_add(f"{col}_diff{str(tag_adder)}", f"1.{char_consistent[tag_adder][0]}", f"1.{char_consistent[tag_adder][-1]}")'
                         )
 
                         exec(
-                            f'self.{col}row{n + 1}.tag_config(f"{col}_diff{str(tag_adder)}",\
-                                                             background="yellow",\
-                                                             foreground = "black")'
+                            f'self.{col}row{n + 1}.tag_config(f"{col}_diff{str(tag_adder)}", background="yellow", foreground="black")'
                         )
 
         else:
@@ -887,7 +920,7 @@ class ClericalApp:
                 # for columns in self.columns_to_compare:
                 for col, value in self.tags_container.items():
                     for item in value:
-                        exec(f"self.{col}row{n + 1}.tag_remove('{item}','1.0','end')")
+                        exec(f'self.{col}row{n + 1}.tag_remove("{item}", "1.0", "end")')
 
             self.show_hide_diff = 0
 
@@ -913,22 +946,26 @@ class ClericalApp:
         # Update the GUI labels
         self.update_gui(config, working_file)
 
-        # reset match string so different pairings can be made in that cluster
+        # reset match string so different pairings can be made in that
+        # cluster
         self.match_string = ""
 
         # clear the list of records in cluster remaining unmatched
         self.not_matched_yet.clear()
 
-        # if match button has been clicked and there are still unmatched records in cluster
+        # if match button has been clicked and there are still unmatched
+        # records in cluster
         if (
             len(self.display_indexes) > self.current_num_cluster_decisions()
             and event == 1
         ):
             pass
 
-        # if no more matches can be made in cluster OR no more matches button is clicked
+        # if no more matches can be made in cluster OR no more matches
+        # button is clicked
         else:
-            # update the cluster_index and display indexes to referece the new cluster
+            # update the cluster_index and display indexes to reference
+            # the new cluster
             self.cluster_index += 1
             self.display_indexes = working_file.index[
                 working_file["cluster_sequential_number"] == self.cluster_index
@@ -941,7 +978,8 @@ class ClericalApp:
             # Check if reached the end of the script
             if stp_gui:
                 pass
-                # could add in additional functionality here to do with saving the working_file file
+                # could add in additional functionality here to do with
+                # saving the working_file file
             else:
                 # Update the GUI
                 self.update_gui(config, working_file)
@@ -954,7 +992,8 @@ class ClericalApp:
         size_change : int - boolean
             By how much should the text size change?
         """
-        # depending on the argument passed - increase/decrease text size/geometry paramaters
+        # depending on the argument passed - increase/decrease text
+        # size/geometry parameters
         if size_change:
             self.text_size += 1
 
@@ -971,7 +1010,8 @@ class ClericalApp:
         if messagebox.askyesno("Exit", "Are you sure you want to exit WITHOUT saving?"):
             # check if this is the first time they are accessing it
             if not self.matching_previously_began & self.checkpointcounter == 0:
-                # then rename the file removing their intial and 'inProgress' tag
+                # then rename the file removing their initial and
+                # 'inProgress' tag
                 os.rename(
                     self.filename_old,
                     "_".join(self.filename_old.split("_")[0:-2]) + ".csv",
@@ -986,7 +1026,7 @@ if __name__ == "__main__":
     # Step 1:
     # Load config file and get the file directory
     # Get user credentials
-    # Open intor window and get user to choose file
+    # Open intro window and get user to choose file
     # ------
 
     # Import the configs for the project
@@ -996,14 +1036,16 @@ if __name__ == "__main__":
     # Get the initial directory folder
     initdir = config["matching_files_details"]["file_pathway"]
 
-    # specify file types - this will only show these files when the dialog box opens up
+    # specify file types - this will only show these files when the
+    # dialog box opens up
     filetypes = (("csv files", "*.csv"),)
 
     # grab user credentials
     user = getpass.getuser()
 
     # ===================== Open Intro GUI
-    # Open a file pen dialog box, allow user to choose file, then grab user credentials
+    # Open a file pen dialog box, allow user to choose file, then grab
+    # user credentials
     root = tk.Tk()
     # Run the Intro GUI
     intro = IntroWindow(root, initdir, filetypes)
@@ -1014,11 +1056,13 @@ if __name__ == "__main__":
 
     # ------
     # Step 2:
-    # Create filepath variables, load in the selected data and specify column variables
+    # Create filepath variables, load in the selected data and specify
+    # column variables
     # ------
 
     try:
-        # Check if the user running it has matched records in this file before
+        # Check if the user running it has matched records in this file
+        # before
         if "inProgress" in intro.fileselect.split("/")[-1]:
             # If it is the same user
             if user in intro.fileselect.split("/")[-1]:
@@ -1056,8 +1100,9 @@ if __name__ == "__main__":
                 filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
 
         else:
-            # Resave this file with the user ID at the end so no one else selects it
-            # rename it with '_inProgress' and their entered initials
+            # Resave this file with the user ID at the end so no one
+            # else selects it. Rename it with '_inProgress' and their
+            # entered initials.
             renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
             os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
 
@@ -1066,7 +1111,8 @@ if __name__ == "__main__":
 
     except PermissionError:
         messagebox.showwarning(
-            message="This clerical sample is open in another program. Please close this and restart CROW."
+            message="This clerical sample is open in another program. Please close this"
+            " and restart CROW."
         )
 
     try:

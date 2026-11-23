@@ -57,7 +57,8 @@ class IntroWindow:
         # create some widgets and place them on the gui
         self.intro_text = ttk.Label(
             self.content,
-            text='Welcome to the Clerical Matching Application. \nPlease click "Choose File" to select your file \nand begin matching.',
+            text='Welcome to the Clerical Matching Application. \nPlease click "Choose '
+            'File" to select your file \nand begin matching.',
             font="Helvetica 10",
         )
         self.intro_text.grid(row=1, column=0, columnspan=4)
@@ -218,7 +219,7 @@ class ClericalApp:
 
         for iterator, name_of_dataset in enumerate(config.options("dataset_names")):
             exec(
-                f'self.{name_of_dataset} = ttk.Label(self.record_frame,text=config["dataset_names"]["{name_of_dataset}"]+":",font=f"Helvetica {self.text_size} bold")'
+                f'self.{name_of_dataset} = ttk.Label(self.record_frame, text=config["dataset_names"]["{name_of_dataset}"] + ":", font=f"Helvetica {self.text_size} bold")'
             )
 
             exec(
@@ -226,18 +227,19 @@ class ClericalApp:
             )
 
             exec(
-                f'self.separator{iterator} = ttk.Separator(self.record_frame,orient="horizontal")'
+                f'self.separator{iterator} = ttk.Separator(self.record_frame, orient="horizontal")'
             )
 
             exec(
-                f'self.separator{iterator}.grid(row={separator_adder},column=0,columnspan=len(config.options("column_headers_and_order"))+2, sticky = "ew")'
+                f'self.separator{iterator}.grid(row={separator_adder}, column=0, columnspan=len(config.options("column_headers_and_order")) + 2, sticky="ew")'
             )
 
             # Update row_adder and separator_adder variables
             row_adder += 2
             separator_adder += 2
 
-            # Add the executed self.labels to the non_iterated_labels list
+            # Add the executed self.labels to the non_iterated_labels
+            # list
             self.non_iterated_labels.append(name_of_dataset)
 
         # ---------------------
@@ -251,7 +253,8 @@ class ClericalApp:
 
         # Create column header labels and place all them on row 1
         for column_title in config.options("column_headers_and_order"):
-            # Remove spaces from the user input and split them into different components
+            # Remove spaces from the user input and split them into
+            # different components
 
             col_header = (
                 config["column_headers_and_order"][column_title]
@@ -260,14 +263,15 @@ class ClericalApp:
             )
 
             exec(
-                f'self.{column_title} = ttk.Label(self.record_frame,text="{col_header[0]}",font=f"Helvetica {self.text_size} bold")'
+                f'self.{column_title} = ttk.Label(self.record_frame, text="{col_header[0]}", font=f"Helvetica {self.text_size} bold")'
             )
 
             exec(
                 f'self.{column_title}.grid(row=1, column=col_header[1], columnspan=1, sticky="w", padx=10, pady=3)'
             )
 
-            # Add the executed self.labels for the column headers to the non_iterated_labels list
+            # Add the executed self.labels for the column headers to the
+            # non_iterated_labels list
             self.non_iterated_labels.append(column_title)
 
         # ---------------------
@@ -281,12 +285,14 @@ class ClericalApp:
             row_adder += 2
             dataset_row_num.append(row_adder)
 
-        # Step 2 - Create a list of the dataset names and differentiate the first from the rest
+        # Step 2 - Create a list of the dataset names and differentiate
+        # the first from the rest
         name_of_datasets = [
             config["dataset_names"][dset] for dset in config.options("dataset_names")
         ]
 
-        # grab the dataset names that need to be highlighted if the button is clicked
+        # grab the dataset names that need to be highlighted if the
+        # button is clicked
         dataset_names_to_highlight = []
         # collect the dataset names entered
         for dataset_names in config.options("dataset_names"):
@@ -295,15 +301,18 @@ class ClericalApp:
         # remove the first dataset as this is the highlighted one.
         dataset_names_to_highlight.pop(0)
 
-        # Create some dictionary variables to hold the highlighter and comparitor rows
+        # Create some dictionary variables to hold the highlighter and
+        # comparator rows
         self.datarow_to_compare = {}
         self.datarows_to_highlight = {}
 
-        # Step 3 - Create each row label and position them in the record_frame
+        # Step 3 - Create each row label and position them in the
+        # record_frame
         i = 0
 
         for columnfile_title in config.options("columnfile_info_and_order"):
-            # Remove spaces from the user input and split them into different components
+            # Remove spaces from the user input and split them into
+            # different components
             col_header = (
                 config["columnfile_info_and_order"][columnfile_title]
                 .replace(" ", "")
@@ -316,24 +325,27 @@ class ClericalApp:
             )
             # Enter in the text from the df
             exec(
-                f'self.{col_header[0]}.insert("1.0",working_file["{col_header[0]}"][self.record_index])'
+                f'self.{col_header[0]}.insert("1.0", working_file["{col_header[0]}"][self.record_index])'
             )
-            # configure Text so that it is a specified width, font and cant be interacted with
+            # configure Text so that it is a specified width, font and
+            # cant be interacted with
             exec(
                 f'self.{col_header[0]}.config(width=len(working_file["{col_header[0]}"][self.record_index]) + 10, font=f"Helvetica {self.text_size} {self.text_bold}", state="disabled")'
             )
 
-            # cycle through each dataset name to know which row to put the label on
+            # cycle through each dataset name to know which row to put
+            # the label on
             for name in name_of_datasets:
                 if col_header[1] == name:
                     # Colheader has matched
 
                     # position it on the screen
                     exec(
-                        f'self.{col_header[0]}.grid(row=dataset_row_num[i],column=col_header[2],columnspan=1,padx=10, pady=3,sticky="w")'
+                        f'self.{col_header[0]}.grid(row=dataset_row_num[i], column=col_header[2], columnspan=1, padx=10, pady=3, sticky="w")'
                     )
 
-                    # check whether it is a dataset row to highlight or not
+                    # check whether it is a dataset row to highlight or
+                    # not
                     if col_header[1] in dataset_names_to_highlight:
                         if col_header[2] in self.datarows_to_highlight:
                             self.datarows_to_highlight[col_header[2]].append(
@@ -513,33 +525,35 @@ class ClericalApp:
     def show_hide_differences(self):
         """Toggle highlight of record value differences."""
         if not self.show_hide_diff:
-            # make show show diff variable 1 so that next time this function is
-            # called it will remove tags
+            # make show show diff variable 1 so that next time this
+            # function is called it will remove tags
             self.show_hide_diff = 1
-            # Create a dictionary variable of the columns with differences and
-            # thier label names
+            # Create a dictionary variable of the columns with
+            # differences and their label names
             self.difference_col_label_names = {}
 
             # for key in datarows that need to be highlighted
             for key in self.datarows_to_highlight:
                 # For the values in datarows that need to be highlighted
                 for vals in self.datarows_to_highlight[key]:
-                    # some empty variables to control the flow of the difference indicator
+                    # some empty variables to control the flow of the
+                    # difference indicator
                     char_consistent = []
                     container = []
                     string_start = 1
                     string_end = 0
                     count = 0
 
-                    # For each character between the first row label and the
-                    # rows underneath it
+                    # For each character between the first row label and
+                    # the rows underneath it
                     for char_comparison, char_highlight in zip(
                         working_file[self.datarow_to_compare[key][0]][
                             self.record_index
                         ],
                         working_file[f"{vals}"][self.record_index],
                     ):
-                        # if the comparison char is not the same as the highlighter char
+                        # if the comparison char is not the same as the
+                        # highlighter char
                         if char_comparison != char_highlight:
                             # if this is the first diff then remove them
                             if string_start:
@@ -559,27 +573,29 @@ class ClericalApp:
                                 len(working_file[f"{vals}"][self.record_index]) - 1,
                             ):
                                 container.append(count + 1)
-                                # pass this start and end values to the overall container
+                                # pass this start and end values to the
+                                # overall container
                                 char_consistent.append(container)
 
                         else:
-                            # if string end == string start
                             if string_end == string_start:
-                                # add it to the container to complete the char number
-                                # differences
+                                # add it to the container to complete
+                                # the char number differences
                                 container.append(count)
 
                                 # restart this variable
                                 string_start = 1
 
-                                # pass this start and end values to the overall container
+                                # pass this start and end values to the
+                                # overall container
                                 char_consistent.append(container)
 
                                 container = []
                         # increase the count
                         count += 1
 
-                    # if length of the comparator is less highlighter make it yellow as well
+                    # if length of the comparator is less highlighter
+                    # make it yellow as well
                     if len(
                         working_file[self.datarow_to_compare[key][0]][self.record_index]
                     ) < len(working_file[f"{vals}"][self.record_index]):
@@ -596,7 +612,8 @@ class ClericalApp:
 
                         count = 0
 
-                    # for each tag number in char consistent create the tag and save the tag name information
+                    # for each tag number in char consistent create the
+                    # tag and save the tag name information
                     for tag_adder in range(len(char_consistent)):
                         if vals in self.difference_col_label_names:
                             self.difference_col_label_names[vals].append(
@@ -609,20 +626,21 @@ class ClericalApp:
                             ]
 
                         exec(
-                            f'self.{vals}.tag_add(f"{vals}_diff{str(tag_adder)}",f"1.{char_consistent[tag_adder][0]}", f"1.{char_consistent[tag_adder][-1]}")'
+                            f'self.{vals}.tag_add(f"{vals}_diff{str(tag_adder)}", f"1.{char_consistent[tag_adder][0]}", f"1.{char_consistent[tag_adder][-1]}")'
                         )
 
                         exec(
-                            f'self.{vals}.tag_config(f"{vals}_diff{str(tag_adder)}",background="yellow",foreground = "black")'
+                            f'self.{vals}.tag_config(f"{vals}_diff{str(tag_adder)}", background="yellow", foreground="black")'
                         )
 
         else:
             # reset this variable
             self.show_hide_diff = 0
-            # for all variable labels with differences - remove the tag labels
+            # for all variable labels with differences - remove the tag
+            # labels
             for key in self.difference_col_label_names:
                 for vals in self.difference_col_label_names[key]:
-                    exec(f"self.{key}.tag_remove('{vals}','1.0','end')")
+                    exec(f'self.{key}.tag_remove("{vals}", "1.0", "end")')
 
     def make_text_bold(self):
         """Toggle text boldness."""
@@ -671,7 +689,8 @@ class ClericalApp:
         elif self.check_matching_done() == 1:
             messagebox.showinfo(
                 "Matching Finished",
-                "Maching Finished Press save and close or use the back button to return to the previous record",
+                "Matching Finished Press save and close or use the back button to "
+                "return to the previous record",
             )
 
     def update_df(self, match_res: int) -> None:
@@ -695,7 +714,9 @@ class ClericalApp:
         The interval is defined in the config file
         (num_records_checkpoint).
         """
-        # check whether the record_index is a multiple of recods_per_checkpoint & record_index is less than total num records
+        # check whether the record_index is a multiple of
+        # records_per_checkpoint & record_index is less than total num
+        # records
         if (self.record_index % self.records_per_checkpoint == 0) & (
             self.record_index < self.num_records
         ):
@@ -704,7 +725,8 @@ class ClericalApp:
             # increase checkpoint counter
             self.checkpointcounter += 1
 
-        # Check if record_index is a multiple of 5 & record_index== num records
+        # Check if record_index is a multiple of 5 & record_index== num
+        # records
         elif (self.record_index % self.records_per_checkpoint == 0) & (
             self.record_index == self.num_records
         ):
@@ -731,12 +753,14 @@ class ClericalApp:
             - 1 = Stop the GUI.
             - 0 = Continue updating the GUI.
         """
-        # Query whether the current record matches the total number of records (end of the terminal)
+        # Query whether the current record matches the total number of
+        # records (end of the terminal)
         if self.record_index > (self.num_records - 1):
             # disable the match and Non-match buttons
             self.match_button.configure(state="disabled")
             self.non_match_button.configure(state="disabled")
-            # present a message on the screen infomring the user that matching is finished
+            # present a message on the screen informing the user that
+            # matching is finished
             self.matchdone = ttk.Label(
                 root, text="Matching Finished. Press save and close.", foreground="red"
             )
@@ -748,7 +772,8 @@ class ClericalApp:
 
     def save_and_close(self):
         """Save the working_file DataFrame and close the GUI."""
-        # Check whether matching has now finished (i.e. they have completed all records)
+        # Check whether matching has now finished (i.e. they have
+        # completed all records)
         if self.record_index == (self.num_records):
             # if matching is now complete rename the file
             if self.num_records % self.records_per_checkpoint != 0:
@@ -758,7 +783,7 @@ class ClericalApp:
                 working_file.to_csv(self.filename_done, index=False)
 
         else:
-            # If not it yet finshed save it using the old file name
+            # If not it yet finished save it using the old file name
             working_file.to_csv(self.filename_old, index=False)
 
         # close down the app
@@ -791,7 +816,8 @@ class ClericalApp:
         # Check if reached the end of the script
         if stp_gui:
             pass
-            # could add in additional functionality here to do with saving the working_file file
+            # could add in additional functionality here to do with
+            # saving the working_file file
         else:
             # Update the GUI labels
             self.update_gui()
@@ -828,7 +854,8 @@ class ClericalApp:
         size_change : int - boolean
             By how much should the text size change?
         """
-        # depending on the argument passed - increase or decrease the text size/geometry paramaters
+        # depending on the argument passed - increase or decrease the
+        # text size/geometry parameters
         if size_change:
             self.text_size += 1
 
@@ -845,7 +872,8 @@ class ClericalApp:
         if messagebox.askyesno("Exit", "Are you sure you want to exit WITHOUT saving?"):
             # check if this is the first time they are accessing it
             if not self.matching_previously_began & self.checkpointcounter != 0:
-                # then rename the file removing their intial and 'inProgress' tag
+                # then rename the file removing their initial and
+                # 'inProgress' tag
                 os.rename(
                     self.filename_old,
                     "_".join(self.filename_old.split("_")[0:-2]) + ".csv",
@@ -860,7 +888,7 @@ if __name__ == "__main__":
     # Step 1:
     # Load config file and get the file directory
     # Get user credentials
-    # Open intor window and get user to choose file
+    # Open intro window and get user to choose file
     # ------
 
     # Import the configs for the project
@@ -870,14 +898,16 @@ if __name__ == "__main__":
     # Get the initial directory folder
     initdir = config["matching_files_details"]["file_pathway"]
 
-    # specify file types - this will only show these files when the dialog box opens up
+    # specify file types - this will only show these files when the
+    # dialog box opens up
     filetypes = (("csv files", "*.csv"),)
 
     # grab user credentials
     user = getpass.getuser()
 
     # ===================== Open Intro GUI
-    # Open a file pen dialog box, allow user to choose file, then grab user credentials
+    # Open a file pen dialog box, allow user to choose file, then grab
+    # user credentials
     root = tk.Tk()
     # Run the Intro GUI
     intro = IntroWindow(root, initdir, filetypes)
@@ -890,9 +920,12 @@ if __name__ == "__main__":
     # Step 2:
     # ------
 
-    # ------- Create filepath variables, load in the selected data and specify column variables
+    # ------- Create filepath variables, load in the selected data and
+    # specify column variables
 
-    # Check if the user running it has selected this file before (this means they have done some of the matching already and are coming back to it)
+    # Check if the user running it has selected this file before (this
+    # means they have done some of the matching already and are coming
+    # back to it)
     if "inProgress" in intro.fileselect.split("/")[-1]:
         # If it is the same user
         if user in intro.fileselect.split("/")[-1]:
@@ -930,8 +963,9 @@ if __name__ == "__main__":
             filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
 
     else:
-        # Resave this file with the user ID at the end so no one else selects it
-        # rename it with '_inProgress' and their entered initials
+        # Resave this file with the user ID at the end so no one else
+        # selects it. Rename it with '_inProgress' and their entered
+        # initials.
         renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
         os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
 
