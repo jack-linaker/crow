@@ -83,39 +83,39 @@ class IntroWindow(tk.Tk):
         self.destroy()
 
 
-class ClericalApp:
+class ClericalApp(tk.Tk):
     """A window and allows users to clerically review records."""
 
-    def __init__(self, root, working_file, filename_done, filename_old, config) -> None:
+    def __init__(self, working_file, filename_done, filename_old, config) -> None:
         """Initialise the ClericalApp."""
-        self.root = root
+        super().__init__()
         self.filename_done = filename_done
         self.filename_old = filename_old
 
         # Set the window title.
-        root.title("Clerical Matching")
+        self.title("Clerical Matching")
 
         # Set the window size to 90% of screen width and 50% of screen
         # height.
-        width = int(self.root.winfo_screenwidth() * 0.9)
-        height = int(self.root.winfo_screenheight() * 0.5)
-        self.root.geometry(f"{width}x{height}")
+        width = int(self.winfo_screenwidth() * 0.9)
+        height = int(self.winfo_screenheight() * 0.5)
+        self.geometry(f"{width}x{height}")
 
         # Configure the grid layout to make sure the record frame can
         # expand to fill the window.
-        self.root.grid_columnconfigure(0, weight=1)
-        self.root.grid_rowconfigure(1, weight=1)
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
 
         # Create the separate frames
         # 1 - Tool Frame
-        self.tool_frame = ttk.LabelFrame(root, text="Tools:")
+        self.tool_frame = ttk.LabelFrame(self, text="Tools:")
         self.tool_frame.grid(
             row=0, column=0, columnspan=1, sticky="ew", padx=10, pady=10
         )
 
         # 2 - Record Frame: Create a container to hold the scrollable
         # canvas that will contain the record frame.
-        self.record_container = ttk.Labelframe(root, text="Records")
+        self.record_container = ttk.Labelframe(self, text="Records")
         self.record_container.grid(row=1, column=0, padx=10, sticky="nsew")
 
         # Create the canvas and scrollbars. Attach the scrollbar
@@ -154,14 +154,14 @@ class ClericalApp:
         )
 
         # 2 - Button Frame
-        self.button_frame = ttk.Frame(root)
+        self.button_frame = ttk.Frame(self)
         self.button_frame.grid(row=2, column=0, columnspan=1, padx=10, pady=10)
 
         # list of record IDs that have not been matched yet
         self.not_matched_yet = []
 
         # create protocol for if user presses the 'X' (top right)
-        root.protocol("WM_DELETE_WINDOW", self.on_exit)
+        self.protocol("WM_DELETE_WINDOW", self.on_exit)
 
         if "Match" in working_file.columns:
             self.matching_previously_began = 1
@@ -403,7 +403,7 @@ class ClericalApp:
             )
 
             # Close down the application.
-            root.destroy()
+            self.destroy()
 
     def draw_recordframe(self, config, working_file) -> None:
         """Draw the record frame and widgets."""
@@ -767,7 +767,7 @@ class ClericalApp:
             self.non_match_button.configure(state="disabled")
             # inform the user that matching is finished
             self.matchdone = ttk.Label(
-                root, text="Matching Finished. Press save and close.", foreground="red"
+                self, text="Matching Finished. Press save and close.", foreground="red"
             )
             self.matchdone.grid(row=1, column=0, columnspan=1)
 
@@ -790,7 +790,7 @@ class ClericalApp:
                 working_file.to_csv(self.filename_old, index=False)
 
             # close down the app
-            root.destroy()
+            self.destroy()
         except PermissionError:
             messagebox.showwarning(
                 message="This clerical sample is already open in another program. "
@@ -1015,7 +1015,7 @@ class ClericalApp:
                 )
 
             # close down the application
-            root.destroy()
+            self.destroy()
 
 
 if __name__ == "__main__":
@@ -1135,14 +1135,8 @@ if __name__ == "__main__":
 
     working_file = working_file.drop(columns="duplicated_record")
 
-    # END OF STEP 2
-
-    # Step 3:
-    # Run the Clerical Matching Application
-
-    root = tk.Tk()
-    mainWindow = ClericalApp(root, working_file, filepath_done, renamed_file, config)
-    root.mainloop()
+    app = ClericalApp(working_file, filepath_done, renamed_file, config)
+    app.mainloop()
 
     print(
         "\n Number of records matched:",
