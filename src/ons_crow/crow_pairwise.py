@@ -153,19 +153,18 @@ class ClericalApp(tk.Tk):
         # create a match column if one doesn't exist
         # replace any missing values (NA) with blank spaces
         if "Match" in working_file.columns:
-            self.matching_previously_began = 1
+            self.matching_previously_began = True
         else:
             working_file["Match"] = ""
             if int(config["custom_settings"]["commentbox"]):
                 working_file["Comments"] = ""
-
-            self.matching_previously_began = 0
+            self.matching_previously_began = False
 
         # count how many records are in the CM file
         self.num_records = len(working_file)
 
         # a counter of the number of checkpoint saves.
-        self.checkpointcounter = 0
+        self.checkpoint_counter = 0
 
         # Start at the first record pair without a match decision.
         first_blank = first_blank_index(working_file, "Match")
@@ -712,7 +711,7 @@ class ClericalApp(tk.Tk):
             # checkpoint it by saving it
             working_file.to_csv(self.filename_old, index=False)
             # increase checkpoint counter
-            self.checkpointcounter += 1
+            self.checkpoint_counter += 1
 
         # Check if record_index is a multiple of 5 & record_index== num
         # records
@@ -722,7 +721,7 @@ class ClericalApp(tk.Tk):
             # Save it as DONE
             os.rename(self.filename_old, self.filename_done)
             working_file.to_csv(self.filename_done, index=False)
-            self.checkpointcounter += 1
+            self.checkpoint_counter += 1
 
         elif self.record_index % self.records_per_checkpoint != 0:
             pass
@@ -860,7 +859,7 @@ class ClericalApp(tk.Tk):
         # if they click yes
         if messagebox.askyesno("Exit", "Are you sure you want to exit WITHOUT saving?"):
             # check if this is the first time they are accessing it
-            if not self.matching_previously_began & self.checkpointcounter != 0:
+            if not self.matching_previously_began and self.checkpoint_counter == 0:
                 # then rename the file removing their initial and
                 # 'inProgress' tag
                 os.rename(

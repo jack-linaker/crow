@@ -158,9 +158,6 @@ class ClericalApp(tk.Tk):
             working_file["Match"] = ""
             self.matching_previously_began = 0
 
-        # a counter of the number of checkpoint saves.
-        self.checkpointcounter = 0
-
         # create a sequential cluster id number from the cluster id
         # variable
         cluster_var = config["cluster_id_number"]["cluster_id"]
@@ -995,7 +992,7 @@ class ClericalApp(tk.Tk):
 
         if messagebox.askyesno("Exit", "Are you sure you want to exit WITHOUT saving?"):
             # check if this is the first time they are accessing it
-            if not self.matching_previously_began & self.checkpointcounter == 0:
+            if not self.matching_previously_began:
                 # then rename the file removing their initial and
                 # 'inProgress' tag
                 os.rename(
