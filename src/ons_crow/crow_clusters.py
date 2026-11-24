@@ -75,9 +75,17 @@ class IntroWindow(tk.Tk):
 class ClericalApp(tk.Tk):
     """A window and allows users to clerically review records."""
 
-    def __init__(self, working_file, filename_done, filename_old, config) -> None:
+    def __init__(
+        self,
+        data: pd.DataFrame,
+        filename_done,
+        filename_old,
+        settings: configparser.ConfigParser,
+    ) -> None:
         """Initialise the ClericalApp."""
         super().__init__()
+        self.data = data
+        self.settings = settings
         self.filename_done = filename_done
         self.filename_old = filename_old
 
@@ -152,29 +160,27 @@ class ClericalApp(tk.Tk):
         # create protocol for if user presses the 'X' (top right)
         self.protocol("WM_DELETE_WINDOW", self.on_exit)
 
-        if "Match" in working_file.columns:
+        if "Match" in self.data.columns:
             self.matching_previously_began = 1
         else:
-            working_file["Match"] = ""
+            self.data["Match"] = ""
             self.matching_previously_began = 0
 
         # create a sequential cluster id number from the cluster id
         # variable
-        cluster_var = config["cluster_id_number"]["cluster_id"]
-        working_file["cluster_sequential_number"] = pd.factorize(
-            working_file[cluster_var]
-        )[0]
+        cluster_var = self.settings["cluster_id_number"]["cluster_id"]
+        self.data["cluster_sequential_number"] = pd.factorize(self.data[cluster_var])[0]
 
         # list of cluster numbers over which to iterate
-        clusters_to_iterate = list(working_file["cluster_sequential_number"].unique())
+        clusters_to_iterate = list(self.data["cluster_sequential_number"].unique())
 
         # Start at the cluster of the first record without a match
         # decision.
-        first_blank = first_blank_index(working_file, "Match")
+        first_blank = first_blank_index(self.data, "Match")
         self.cluster_index = (
             None
             if first_blank is None
-            else int(working_file.loc[first_blank, "cluster_sequential_number"])
+            else int(self.data.loc[first_blank, "cluster_sequential_number"])
         )
 
         # create a variable to indicate the lumber of cluster id's
@@ -182,14 +188,14 @@ class ClericalApp(tk.Tk):
 
         # get a list of the indices of the records contained within the
         # current cluster.
-        self.display_indexes = working_file.index[
-            working_file["cluster_sequential_number"] == self.cluster_index
+        self.display_indexes = self.data.index[
+            self.data["cluster_sequential_number"] == self.cluster_index
         ].to_list()
 
         # create a variable that indicates the length of the current
         # cluster
         self.len_current_cluster = len(
-            working_file["cluster_sequential_number"] == self.cluster_index
+            self.data["cluster_sequential_number"] == self.cluster_index
         )
 
         # create an empty string to record results
@@ -220,7 +226,7 @@ class ClericalApp(tk.Tk):
 
         # ---------------------
 
-        self.draw_recordframe(config, working_file)
+        self.draw_recordframe()
         self.draw_button_frame()
         self.draw_tool_frame()
 
@@ -272,10 +278,10 @@ class ClericalApp(tk.Tk):
             self.back_button.config(state="disabled")
 
         # Add in the comment widget based on config option
-        if int(config["custom_settings"]["commentbox"]):
+        if int(self.settings["custom_settings"]["commentbox"]):
             # create comments column if one doesn't exist
-            if "Comments" not in working_file:
-                working_file["Comments"] = ""
+            if "Comments" not in self.data:
+                self.data["Comments"] = ""
 
             # Get the position info from button 1
             info_button = self.match_button.grid_info()
@@ -299,9 +305,9 @@ class ClericalApp(tk.Tk):
                 pady=5,
             )
 
-            if (config["custom_settings"]["comment_values"]) is not None:
+            if (self.settings["custom_settings"]["comment_values"]) is not None:
                 self.comment_entry["values"] = (
-                    config["custom_settings"]["comment_values"]
+                    self.settings["custom_settings"]["comment_values"]
                 ).split(",")
 
     def draw_tool_frame(self) -> None:
@@ -358,7 +364,7 @@ class ClericalApp(tk.Tk):
             font=f"Helvetica {self.text_size} bold",
             height=1,
             width=3,
-            command=lambda: self.make_text_bold(config, working_file),
+            command=self.make_text_bold,
         )
         self.bold_button.grid(row=0, column=6, sticky="w", pady=5)
 
@@ -391,17 +397,19 @@ class ClericalApp(tk.Tk):
             # Close down the application.
             self.destroy()
 
-    def draw_recordframe(self, config, working_file) -> None:
+    def draw_recordframe(self) -> None:
         """Draw the record frame and widgets."""
         num_match_cols = 0
         # Create column header labels and place all them on row 1,
         # column n+1
-        for n, column_title in enumerate(config.options("column_headers_and_order")):
+        for n, column_title in enumerate(
+            self.settings.options("column_headers_and_order")
+        ):
             # Remove spaces from the user input and split them into
             # different components
 
             col_header = (
-                config["column_headers_and_order"][column_title]
+                self.settings["column_headers_and_order"][column_title]
                 .replace(" ", "")
                 .split(",")
             )
@@ -421,7 +429,7 @@ class ClericalApp(tk.Tk):
 
         # iterate over column info and order.
         for n, columnfile_title in enumerate(
-            config.options("columnfile_info_and_order")
+            self.settings.options("columnfile_info_and_order")
         ):
             row_num = 3
             sep_row = 4
@@ -450,7 +458,7 @@ class ClericalApp(tk.Tk):
 
             for v, display_i in enumerate(self.display_indexes):
                 col_header = (
-                    config["columnfile_info_and_order"][columnfile_title]
+                    self.settings["columnfile_info_and_order"][columnfile_title]
                     .replace(" ", "")
                     .split(",")
                 )
@@ -462,13 +470,13 @@ class ClericalApp(tk.Tk):
 
                 # Enter in the text from the df
                 exec(
-                    f'self.{col_header[0]}row{v}.insert("1.0", working_file["{col_header[0]}"][{display_i}])'
+                    f'self.{col_header[0]}row{v}.insert("1.0", self.data["{col_header[0]}"][{display_i}])'
                 )
 
                 # configure Text so that it is a specified width, font
                 # and cant be interacted with
                 exec(
-                    f'self.{col_header[0]}row{v}.config(width=len(working_file["{col_header[0]}"][{display_i}]) + 10, font=f"Helvetica {self.text_size} {self.text_bold}", state="disabled")'
+                    f'self.{col_header[0]}row{v}.config(width=len(self.data["{col_header[0]}"][{display_i}]) + 10, font=f"Helvetica {self.text_size} {self.text_bold}", state="disabled")'
                 )
 
                 # grid the text label to the widget.
@@ -500,7 +508,7 @@ class ClericalApp(tk.Tk):
 
                 # if match column not populated yet, keep checkbutton
                 # clickable
-                if working_file.loc[display_i, "Match"] == "":
+                if self.data.loc[display_i, "Match"] == "":
                     exec(f'self.checkbutton{v}.config(state="normal")')
 
                 # else make it unclickable
@@ -510,7 +518,7 @@ class ClericalApp(tk.Tk):
                 row_num += 2
                 sep_row += 2
 
-    def update_gui(self, config, working_file) -> None:
+    def update_gui(self) -> None:
         """Update the GUI labels based on the records."""
         # clear recordframe
         for widget in self.record_frame.winfo_children():
@@ -523,12 +531,12 @@ class ClericalApp(tk.Tk):
             widget.destroy()
 
         # redraw everything in record_frame
-        self.draw_recordframe(config, working_file)
+        self.draw_recordframe()
         self.draw_button_frame()
         self.draw_tool_frame()
 
         # clear commentbox entry
-        if int(config["custom_settings"]["commentbox"]):
+        if int(self.settings["custom_settings"]["commentbox"]):
             self.comment_entry.delete(0, "end")
 
         # disable back button if no previous clusters exist
@@ -543,18 +551,16 @@ class ClericalApp(tk.Tk):
         if self.show_hide_diff == 1:
             self.show_hide_differences(0)
 
-    def make_text_bold(self, config, working_file) -> None:
+    def make_text_bold(self) -> None:
         """Toggle text boldness."""
         if not self.text_bold_boolean:
             self.text_bold_boolean = 1
             self.text_bold = "bold"
-
         else:
             self.text_bold_boolean = 0
             self.text_bold = ""
 
-        # update the gui
-        self.update_gui(config, working_file)
+        self.update_gui()
 
     def get_matches(self) -> None:
         """Create a string of matches identified in a cluster."""
@@ -574,7 +580,7 @@ class ClericalApp(tk.Tk):
         # self.match_string.
         for i in list_of_matches:
             temp_string = (
-                str(working_file[config["record_id_col"]["record_id"]][i]) + ","
+                str(self.data[self.settings["record_id_col"]["record_id"]][i]) + ","
             )
             self.match_string = self.match_string + temp_string
 
@@ -590,7 +596,7 @@ class ClericalApp(tk.Tk):
         # list containing all record IDs for records marked as matches
         # in current cluster
         current_cluster_decisions = [
-            working_file.loc[i, "Match"] for i in self.display_indexes
+            self.data.loc[i, "Match"] for i in self.display_indexes
         ]
 
         # counting records as a match if there's something in their
@@ -629,15 +635,15 @@ class ClericalApp(tk.Tk):
                     break
 
                 # otherwise if the match column is currently empty
-                if working_file.loc[i, "Match"] == "":
+                if self.data.loc[i, "Match"] == "":
                     # if a record is selected by checkbutton
                     if (
-                        working_file[config["record_id_col"]["record_id"]][i]
+                        self.data[self.settings["record_id_col"]["record_id"]][i]
                         in self.match_string
                     ):
                         # append currently selected records' record ids
                         # to the match column
-                        working_file.loc[i, "Match"] = self.match_string
+                        self.data.loc[i, "Match"] = self.match_string
 
                         # remove matched records in cluster from list of
                         # those not yet matched
@@ -650,10 +656,10 @@ class ClericalApp(tk.Tk):
                             pass
 
                         # if commentbox specified in config
-                        if int(config["custom_settings"]["commentbox"]):
+                        if int(self.settings["custom_settings"]["commentbox"]):
                             # for each row where checkbox selected,
                             # append the commentbox contents
-                            working_file.loc[i, "Comments"] = self.comment_entry.get()
+                            self.data.loc[i, "Comments"] = self.comment_entry.get()
 
                     # append those not selected by checkbutton to list
                     # of those not yet matched
@@ -667,19 +673,19 @@ class ClericalApp(tk.Tk):
             if (len(self.display_indexes) - self.current_num_cluster_decisions()) <= 1:
                 # for this remaining record, mark as a non-match
                 for i in self.not_matched_yet:
-                    working_file.loc[i, "Match"] = "No match in cluster"
+                    self.data.loc[i, "Match"] = "No match in cluster"
 
         # if non-match button clicked
         else:
             # mark each record in cluster that has a null match decision
             # as a non-match
             for i in self.display_indexes:
-                if working_file.loc[i, "Match"] == "":
-                    working_file.loc[i, "Match"] = "No match in cluster"
+                if self.data.loc[i, "Match"] == "":
+                    self.data.loc[i, "Match"] = "No match in cluster"
 
                     # if commentbox specified in config
-                    if int(config["custom_settings"]["commentbox"]):
-                        working_file.loc[i, "Comments"] = self.comment_entry.get()
+                    if int(self.settings["custom_settings"]["commentbox"]):
+                        self.data.loc[i, "Comments"] = self.comment_entry.get()
 
     def go_back(self) -> None:
         """Go back to the previous cluster."""
@@ -690,14 +696,14 @@ class ClericalApp(tk.Tk):
         # cluster
         if num_decisions == 0:
             self.cluster_index -= 1
-            self.display_indexes = working_file.index[
-                working_file["cluster_sequential_number"] == self.cluster_index
+            self.display_indexes = self.data.index[
+                self.data["cluster_sequential_number"] == self.cluster_index
             ].to_list()
 
         # reset new (previous record) to empty strings
         for i in self.display_indexes:
-            working_file.loc[i, "Match"] = ""
-            working_file.loc[i, "Comments"] = ""
+            self.data.loc[i, "Match"] = ""
+            self.data.loc[i, "Comments"] = ""
 
         # clean the match string
         self.match_string = ""
@@ -705,8 +711,7 @@ class ClericalApp(tk.Tk):
         # clear list of not matched yet
         self.not_matched_yet.clear()
 
-        # spdate the gui
-        self.update_gui(config, working_file)
+        self.update_gui()
 
         # configure match_buttons to normal
         self.match_button.config(state="normal")
@@ -762,18 +767,17 @@ class ClericalApp(tk.Tk):
             return 0
 
     def save_and_close(self) -> None:
-        """Save the working_file DataFrame and close the GUI."""
+        """Save the DataFrame and close the GUI."""
         try:
             # Check whether matching has now finished (i.e. they have
             # completed all records)
             if self.cluster_index == (self.num_clusters):
                 # if matching is now complete rename the file
                 os.rename(self.filename_old, self.filename_done)
-                working_file.to_csv(self.filename_done, index=False)
-
+                self.data.to_csv(self.filename_done, index=False)
             else:
                 # If not it yet finished save it using the old file name
-                working_file.to_csv(self.filename_old, index=False)
+                self.data.to_csv(self.filename_old, index=False)
 
             # close down the app
             self.destroy()
@@ -798,7 +802,7 @@ class ClericalApp(tk.Tk):
             # For the first row in the cluster: for each column to
             # compare; add col and value to self.comparisso_values
             for col in self.columns_to_compare:
-                self.comparison_values[col] = working_file.loc[
+                self.comparison_values[col] = self.data.loc[
                     self.display_indexes[0], col
                 ]
 
@@ -808,9 +812,7 @@ class ClericalApp(tk.Tk):
                 # for each comparison row
                 for n, current_comparison_row in enumerate(self.display_indexes[1:]):
                     # create column:value pair
-                    current_comparison[col] = working_file.loc[
-                        current_comparison_row, col
-                    ]
+                    current_comparison[col] = self.data.loc[current_comparison_row, col]
                     # For the values in datarows that need to be
                     # highlighted
 
@@ -926,8 +928,7 @@ class ClericalApp(tk.Tk):
         # update the underlying dataframe with matching record IDs
         self.update_df(event)
 
-        # Update the GUI labels
-        self.update_gui(config, working_file)
+        self.update_gui()
 
         # reset match string so different pairings can be made in that
         # cluster
@@ -950,8 +951,8 @@ class ClericalApp(tk.Tk):
             # update the cluster_index and display indexes to reference
             # the new cluster
             self.cluster_index += 1
-            self.display_indexes = working_file.index[
-                working_file["cluster_sequential_number"] == self.cluster_index
+            self.display_indexes = self.data.index[
+                self.data["cluster_sequential_number"] == self.cluster_index
             ].to_list()
             self.len_current_cluster = len(self.display_indexes)
 
@@ -962,10 +963,9 @@ class ClericalApp(tk.Tk):
             if stp_gui:
                 pass
                 # could add in additional functionality here to do with
-                # saving the working_file file
+                # saving the file
             else:
-                # Update the GUI
-                self.update_gui(config, working_file)
+                self.update_gui()
 
     def change_text_size(self, size_change) -> None:
         """Change the size of the text.
@@ -979,12 +979,10 @@ class ClericalApp(tk.Tk):
         # size/geometry parameters
         if size_change:
             self.text_size += 1
-
         else:
             self.text_size -= 1
 
-        # update the gui
-        self.update_gui(config, working_file)
+        self.update_gui()
 
     def on_exit(self) -> None:
         """Ask if the user wants to exit without saving."""
@@ -1005,70 +1003,47 @@ class ClericalApp(tk.Tk):
 
 
 if __name__ == "__main__":
-    # ------
-    # Step 1:
-    # Load config file and get the file directory
-    # Get user credentials
-    # Open intro window and get user to choose file
-    # ------
-
-    # Import the configs for the project
-    config = configparser.ConfigParser()
-    config.read("config_clusters.ini")
-
-    # grab user credentials
+    settings = configparser.ConfigParser()
+    _ = settings.read("config_clusters.ini")
     user = getpass.getuser()
-
     intro = IntroWindow()
     intro.mainloop()
-
-    # END OF STEP 1
-
-    # ------
-    # Step 2:
-    # Create filepath variables, load in the selected data and specify
-    # column variables
-    # ------
-
     try:
         # Check if the user running it has matched records in this file
-        # before
+        # before.
         if "inProgress" in intro.fileselect.split("/")[-1]:
-            # If it is the same user
+            # If it is the same user.
             if user in intro.fileselect.split("/")[-1]:
-                # Dont rename the file
+                # Do not rename the file.
                 renamed_file = intro.fileselect
 
-                # create the filepath name for when the file is finished
+                # Create the filepath name for when the file is done.
                 filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-
             else:
-                # Rename the file to contain the additional user
+                # Rename the file to contain the additional user.
                 renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0][0:-11]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
                 os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
 
-                # create the filepath name for when the file is finished
+                # Create the filepath name for when the file is done.
                 filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-
-        # If a user is picking this file again and its done
+        # If a user is picking this file again and it is done.
         elif "DONE" in intro.fileselect.split("/")[-1]:
-            # If it is the same user
+            # If it is the same user.
             if user in intro.fileselect.split("/")[-1]:
-                # dont change filepath done - keep it as it is
+                # Do not change filepath done.
                 filepath_done = intro.fileselect
 
-                # Rename the file
+                # Rename the file.
                 renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1][0:-9]}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
                 os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
             else:
-                # If it is a different user
-                # Rename the file to include the additional user
+                # If it is a different user, rename the file to include
+                # the additional user.
                 renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0][0:-5]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
                 os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
 
-                # create the filepath done
+                # Create the filepath done.
                 filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-
         else:
             # Resave this file with the user ID at the end so no one
             # else selects it. Rename it with '_inProgress' and their
@@ -1076,11 +1051,10 @@ if __name__ == "__main__":
             renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
             os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
 
-            # create the filepath name for when the file is finished
+            # Create the filepath name for when the file is finished.
             filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-
     except PermissionError:
-        messagebox.showwarning(
+        _ = messagebox.showwarning(
             message="This clerical sample is open in another program. Please close this"
             " and restart CROW."
         )
@@ -1088,43 +1062,31 @@ if __name__ == "__main__":
     try:
         # Read everything as strings so integer columns containing
         # blanks (e.g. a year) are not turned into floats like "2019.0".
-        working_file = pd.read_csv(renamed_file, dtype=str, keep_default_na=False)
+        data = pd.read_csv(renamed_file, dtype=str, keep_default_na=False)
     except (FileNotFoundError, NameError):
         sys.exit(
             "\n\nThis clerical sample is open in another program. Please close this and"
             "restart CROW."
         )
 
-    # data validation step
-
-    record_id = config["record_id_col"]["record_id"]
-
-    working_file["duplicated_record"] = np.where(
-        working_file[record_id].duplicated(), 1, 0
-    )
-
-    duplicates = working_file[working_file["duplicated_record"] == 1][
-        record_id
-    ].tolist()
-
-    if len(working_file) != len(working_file[record_id].unique()):
+    record_id = settings["record_id_col"]["record_id"]
+    data["duplicated_record"] = np.where(data[record_id].duplicated(), 1, 0)
+    duplicates = data[data["duplicated_record"] == 1][record_id].tolist()
+    if len(data) != len(data[record_id].unique()):
         error_message = f"the record ID(s): {duplicates} is not unique!"
         raise ValueError(error_message)
-
     del (record_id, duplicates)
+    data = data.drop(columns="duplicated_record")
 
-    working_file = working_file.drop(columns="duplicated_record")
-
-    app = ClericalApp(working_file, filepath_done, renamed_file, config)
+    app = ClericalApp(data, filepath_done, renamed_file, settings)
     app.mainloop()
 
     print(
         "\n Number of records matched:",
         str(
             len(
-                working_file[
-                    (working_file.Match != "No match in cluster")
-                    & (working_file.Match != "")
+                app.data[
+                    (app.data.Match != "No match in cluster") & (app.data.Match != "")
                 ]
             )
         ),

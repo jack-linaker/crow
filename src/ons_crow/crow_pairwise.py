@@ -73,9 +73,17 @@ class IntroWindow(tk.Tk):
 class ClericalApp(tk.Tk):
     """A window and allows users to clerically review records."""
 
-    def __init__(self, working_file, filename_done, filename_old, config) -> None:
+    def __init__(
+        self,
+        data: pd.DataFrame,
+        filename_done,
+        filename_old,
+        settings: configparser.ConfigParser,
+    ) -> None:
         """Initialise the ClericalApp."""
         super().__init__()
+        self.data = data
+        self.settings = settings
         self.filename_done = filename_done
         self.filename_old = filename_old
 
@@ -152,26 +160,26 @@ class ClericalApp(tk.Tk):
 
         # create a match column if one doesn't exist
         # replace any missing values (NA) with blank spaces
-        if "Match" in working_file.columns:
+        if "Match" in self.data.columns:
             self.matching_previously_began = True
         else:
-            working_file["Match"] = ""
-            if int(config["custom_settings"]["commentbox"]):
-                working_file["Comments"] = ""
+            self.data["Match"] = ""
+            if int(self.settings["custom_settings"]["commentbox"]):
+                self.data["Comments"] = ""
             self.matching_previously_began = False
 
         # count how many records are in the CM file
-        self.num_records = len(working_file)
+        self.num_records = len(self.data)
 
         # a counter of the number of checkpoint saves.
         self.checkpoint_counter = 0
 
         # Start at the first record pair without a match decision.
-        first_blank = first_blank_index(working_file, "Match")
+        first_blank = first_blank_index(self.data, "Match")
         self.record_index = self.num_records - 1 if first_blank is None else first_blank
 
         self.records_per_checkpoint = int(
-            config["custom_settings"]["num_records_checkpoint"]
+            self.settings["custom_settings"]["num_records_checkpoint"]
         )
 
         # create the text size component
@@ -205,9 +213,11 @@ class ClericalApp(tk.Tk):
         row_adder = 0
         separator_adder = 2
 
-        for iterator, name_of_dataset in enumerate(config.options("dataset_names")):
+        for iterator, name_of_dataset in enumerate(
+            self.settings.options("dataset_names")
+        ):
             exec(
-                f'self.{name_of_dataset} = ttk.Label(self.record_frame, text=config["dataset_names"]["{name_of_dataset}"] + ":", font=f"Helvetica {self.text_size} bold")'
+                f'self.{name_of_dataset} = ttk.Label(self.record_frame, text=self.settings["dataset_names"]["{name_of_dataset}"] + ":", font=f"Helvetica {self.text_size} bold")'
             )
 
             exec(
@@ -219,7 +229,7 @@ class ClericalApp(tk.Tk):
             )
 
             exec(
-                f'self.separator{iterator}.grid(row={separator_adder}, column=0, columnspan=len(config.options("column_headers_and_order")) + 2, sticky="ew")'
+                f'self.separator{iterator}.grid(row={separator_adder}, column=0, columnspan=len(self.settings.options("column_headers_and_order")) + 2, sticky="ew")'
             )
 
             # Update row_adder and separator_adder variables
@@ -240,12 +250,12 @@ class ClericalApp(tk.Tk):
         self.datasource_label.grid(row=1, column=0, columnspan=1, padx=10, pady=3)
 
         # Create column header labels and place all them on row 1
-        for column_title in config.options("column_headers_and_order"):
+        for column_title in self.settings.options("column_headers_and_order"):
             # Remove spaces from the user input and split them into
             # different components
 
             col_header = (
-                config["column_headers_and_order"][column_title]
+                self.settings["column_headers_and_order"][column_title]
                 .replace(" ", "")
                 .split(",")
             )
@@ -269,22 +279,25 @@ class ClericalApp(tk.Tk):
         row_adder = 1
         dataset_row_num = []
 
-        for i in range(len(config.options("dataset_names"))):
+        for i in range(len(self.settings.options("dataset_names"))):
             row_adder += 2
             dataset_row_num.append(row_adder)
 
         # Step 2 - Create a list of the dataset names and differentiate
         # the first from the rest
         name_of_datasets = [
-            config["dataset_names"][dset] for dset in config.options("dataset_names")
+            self.settings["dataset_names"][dset]
+            for dset in self.settings.options("dataset_names")
         ]
 
         # grab the dataset names that need to be highlighted if the
         # button is clicked
         dataset_names_to_highlight = []
         # collect the dataset names entered
-        for dataset_names in config.options("dataset_names"):
-            dataset_names_to_highlight.append(config["dataset_names"][dataset_names])
+        for dataset_names in self.settings.options("dataset_names"):
+            dataset_names_to_highlight.append(
+                self.settings["dataset_names"][dataset_names]
+            )
 
         # remove the first dataset as this is the highlighted one.
         dataset_names_to_highlight.pop(0)
@@ -298,11 +311,11 @@ class ClericalApp(tk.Tk):
         # record_frame
         i = 0
 
-        for columnfile_title in config.options("columnfile_info_and_order"):
+        for columnfile_title in self.settings.options("columnfile_info_and_order"):
             # Remove spaces from the user input and split them into
             # different components
             col_header = (
-                config["columnfile_info_and_order"][columnfile_title]
+                self.settings["columnfile_info_and_order"][columnfile_title]
                 .replace(" ", "")
                 .split(",")
             )
@@ -313,12 +326,12 @@ class ClericalApp(tk.Tk):
             )
             # Enter in the text from the df
             exec(
-                f'self.{col_header[0]}.insert("1.0", working_file["{col_header[0]}"][self.record_index])'
+                f'self.{col_header[0]}.insert("1.0", self.data["{col_header[0]}"][self.record_index])'
             )
             # configure Text so that it is a specified width, font and
             # cant be interacted with
             exec(
-                f'self.{col_header[0]}.config(width=len(working_file["{col_header[0]}"][self.record_index]) + 10, font=f"Helvetica {self.text_size} {self.text_bold}", state="disabled")'
+                f'self.{col_header[0]}.config(width=len(self.data["{col_header[0]}"][self.record_index]) + 10, font=f"Helvetica {self.text_size} {self.text_bold}", state="disabled")'
             )
 
             # cycle through each dataset name to know which row to put
@@ -393,10 +406,10 @@ class ClericalApp(tk.Tk):
         self.non_match_button.grid(row=0, column=1, columnspan=1, padx=15, pady=10)
 
         # Add in the comment widget based on config option
-        if int(config["custom_settings"]["commentbox"]):
+        if int(self.settings["custom_settings"]["commentbox"]):
             # create comments column if one doesn't exist
-            if "Comments" not in working_file:
-                working_file["Comments"] = ""
+            if "Comments" not in self.data:
+                self.data["Comments"] = ""
 
             # Get the position info from button 1
             info_button = self.match_button.grid_info()
@@ -420,9 +433,9 @@ class ClericalApp(tk.Tk):
                 pady=5,
             )
 
-            if (config["custom_settings"]["comment_values"]) is not None:
+            if (self.settings["custom_settings"]["comment_values"]) is not None:
                 self.comment_entry["values"] = (
-                    config["custom_settings"]["comment_values"]
+                    self.settings["custom_settings"]["comment_values"]
                 ).split(",")
 
         # =====  toolFrame
@@ -535,10 +548,8 @@ class ClericalApp(tk.Tk):
                     # For each character between the first row label and
                     # the rows underneath it
                     for char_comparison, char_highlight in zip(
-                        working_file[self.datarow_to_compare[key][0]][
-                            self.record_index
-                        ],
-                        working_file[f"{vals}"][self.record_index],
+                        self.data[self.datarow_to_compare[key][0]][self.record_index],
+                        self.data[f"{vals}"][self.record_index],
                     ):
                         # if the comparison char is not the same as the
                         # highlighter char
@@ -553,12 +564,12 @@ class ClericalApp(tk.Tk):
                             # if we are at the end of string comparison
                             if count == min(
                                 len(
-                                    working_file[self.datarow_to_compare[key][0]][
+                                    self.data[self.datarow_to_compare[key][0]][
                                         self.record_index
                                     ]
                                 )
                                 - 1,
-                                len(working_file[f"{vals}"][self.record_index]) - 1,
+                                len(self.data[f"{vals}"][self.record_index]) - 1,
                             ):
                                 container.append(count + 1)
                                 # pass this start and end values to the
@@ -585,16 +596,16 @@ class ClericalApp(tk.Tk):
                     # if length of the comparator is less highlighter
                     # make it yellow as well
                     if len(
-                        working_file[self.datarow_to_compare[key][0]][self.record_index]
-                    ) < len(working_file[f"{vals}"][self.record_index]):
+                        self.data[self.datarow_to_compare[key][0]][self.record_index]
+                    ) < len(self.data[f"{vals}"][self.record_index]):
                         char_consistent.append(
                             [
                                 len(
-                                    working_file[self.datarow_to_compare[key][0]][
+                                    self.data[self.datarow_to_compare[key][0]][
                                         self.record_index
                                     ]
                                 ),
-                                len(working_file[f"{vals}"][self.record_index]),
+                                len(self.data[f"{vals}"][self.record_index]),
                             ]
                         )
 
@@ -692,9 +703,9 @@ class ClericalApp(tk.Tk):
             Adds a 1 or a 0 in the column (stored as the string "1" or
             "0", as the Match column holds strings).
         """
-        working_file.at[self.record_index, "Match"] = str(match_res)
-        if int(config["custom_settings"]["commentbox"]):
-            working_file.at[self.record_index, "Comments"] = self.comment_entry.get()
+        self.data.at[self.record_index, "Match"] = str(match_res)
+        if int(self.settings["custom_settings"]["commentbox"]):
+            self.data.at[self.record_index, "Comments"] = self.comment_entry.get()
 
     def save_at_checkpoint(self) -> None:
         """Save the data at a given interval.
@@ -709,7 +720,7 @@ class ClericalApp(tk.Tk):
             self.record_index < self.num_records
         ):
             # checkpoint it by saving it
-            working_file.to_csv(self.filename_old, index=False)
+            self.data.to_csv(self.filename_old, index=False)
             # increase checkpoint counter
             self.checkpoint_counter += 1
 
@@ -720,7 +731,7 @@ class ClericalApp(tk.Tk):
         ):
             # Save it as DONE
             os.rename(self.filename_old, self.filename_done)
-            working_file.to_csv(self.filename_done, index=False)
+            self.data.to_csv(self.filename_done, index=False)
             self.checkpoint_counter += 1
 
         elif self.record_index % self.records_per_checkpoint != 0:
@@ -759,20 +770,20 @@ class ClericalApp(tk.Tk):
             return 0
 
     def save_and_close(self) -> None:
-        """Save the working_file DataFrame and close the GUI."""
+        """Save the DataFrame and close the GUI."""
         # Check whether matching has now finished (i.e. they have
         # completed all records)
         if self.record_index == (self.num_records):
             # if matching is now complete rename the file
             if self.num_records % self.records_per_checkpoint != 0:
                 os.rename(self.filename_old, self.filename_done)
-                working_file.to_csv(self.filename_done, index=False)
+                self.data.to_csv(self.filename_done, index=False)
             elif self.num_records % self.records_per_checkpoint == 0:
-                working_file.to_csv(self.filename_done, index=False)
+                self.data.to_csv(self.filename_done, index=False)
 
         else:
             # If not it yet finished save it using the old file name
-            working_file.to_csv(self.filename_old, index=False)
+            self.data.to_csv(self.filename_old, index=False)
 
         # close down the app
         self.destroy()
@@ -805,15 +816,14 @@ class ClericalApp(tk.Tk):
         if stp_gui:
             pass
             # could add in additional functionality here to do with
-            # saving the working_file file
+            # saving the file
         else:
-            # Update the GUI labels
             self.update_gui()
 
     def go_back(self) -> None:
         """Go back to the previous record pair."""
         # If they have reached the end of matching
-        if self.record_index == len(working_file):
+        if self.record_index == len(self.data):
             # Take away the Matching is finished message
             self.matchdone.grid_forget()
             # Reactivate the buttons
@@ -824,7 +834,7 @@ class ClericalApp(tk.Tk):
             # update the overall gui
             self.update_gui()
             # rename the file back to in progress
-            if len(working_file) % self.records_per_checkpoint == 0:
+            if len(self.data) % self.records_per_checkpoint == 0:
                 os.rename(self.filename_done, self.filename_old)
         elif self.record_index > 0:  # If they are part way through matching
             # update the record_index
@@ -872,69 +882,51 @@ class ClericalApp(tk.Tk):
 
 
 if __name__ == "__main__":
-    # ------
-    # Step 1:
-    # Load config file and get the file directory
-    # Get user credentials
-    # Open intro window and get user to choose file
-    # ------
-
-    # Import the configs for the project
-    config = configparser.ConfigParser()
-    config.read("config_pairwise.ini")
-
-    # grab user credentials
+    settings = configparser.ConfigParser()
+    _ = settings.read("config_pairwise.ini")
     user = getpass.getuser()
-
     intro = IntroWindow()
     intro.mainloop()
 
-    # ------
-    # Step 2:
-    # ------
-
-    # ------- Create filepath variables, load in the selected data and
-    # specify column variables
+    # Create filepath variables, load in the selected data, and specify
+    # column variables.
 
     # Check if the user running it has selected this file before (this
     # means they have done some of the matching already and are coming
-    # back to it)
+    # back to it).
     if "inProgress" in intro.fileselect.split("/")[-1]:
-        # If it is the same user
+        # If it is the same user.
         if user in intro.fileselect.split("/")[-1]:
-            # Dont rename the file
+            # Do not rename the file.
             renamed_file = intro.fileselect
 
-            # create the filepath name for when the file is finished
+            # Create the filepath name for when the file is done.
             filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-
         else:
-            # Rename the file to contain the additional user
+            # Rename the file to contain the additional user.
             renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0][0:-11]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
             os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
 
-            # create the filepath name for when the file is finished
+            # Create the filepath name for when the file is done.
             filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-
-    # If a user is picking this file again and its done
+    # If a user is picking this file again and it is done.
     elif "DONE" in intro.fileselect.split("/")[-1]:
-        # If it is the same user
+        # If it is the same user.
         if user in intro.fileselect.split("/")[-1]:
-            # dont change filepath done - keep it as it is
+            # Do not change filepath done.
             filepath_done = intro.fileselect
 
-            # Rename the file
+            # Rename the file.
             renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1][0:-9]}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
             os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
         else:
-            # If it is a different user
-            # Rename the file to include the additional user
+            # If it is a different user, rename the file to include the
+            # additional user.
             renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0][0:-5]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
             os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
 
-            # create the filepath done
+            # Create the filepath done.
             filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-
     else:
         # Resave this file with the user ID at the end so no one else
         # selects it. Rename it with '_inProgress' and their entered
@@ -942,17 +934,17 @@ if __name__ == "__main__":
         renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
         os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
 
-        # create the filepath name for when the file is finished
+        # Create the filepath name for when the file is done.
         filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
 
     # Read everything as strings so integer columns containing blanks
-    # (e.g. a year) are not turned into floats like "2019.0"
-    working_file = pd.read_csv(renamed_file, dtype=str, keep_default_na=False)
+    # (e.g. a year) are not turned into floats like "2019.0".
+    data = pd.read_csv(renamed_file, dtype=str, keep_default_na=False)
 
-    app = ClericalApp(working_file, filepath_done, renamed_file, config)
+    app = ClericalApp(data, filepath_done, renamed_file, settings)
     app.mainloop()
 
     print(
         "\n Number of records matched:",
-        str(len(working_file[working_file.Match != ""])),
+        str(len(app.data[app.data.Match != ""])),
     )
