@@ -943,8 +943,3 @@ if __name__ == "__main__":
 
     app = ClericalApp(data, filepath_done, renamed_file, settings)
     app.mainloop()
-
-    print(
-        "\n Number of records matched:",
-        str(len(app.data[app.data.Match != ""])),
-    )
