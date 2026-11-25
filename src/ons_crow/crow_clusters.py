@@ -763,8 +763,7 @@ class ClericalApp(tk.Tk):
             self.matchdone.grid(row=1, column=0, columnspan=1)
 
             return 1
-        else:
-            return 0
+        return 0
 
     def save_and_close(self) -> None:
         """Save the DataFrame and close the GUI."""
