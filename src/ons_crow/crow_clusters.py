@@ -437,10 +437,10 @@ class ClericalApp(tk.Tk):
             sep_row = 4
 
             # create a style for header separator
-            styl = ttk.Style()
-            styl.configure("grey.TSeparator", background="Wheat4")
+            style = ttk.Style()
+            style.configure("grey.TSeparator", background="Wheat4")
             header_separator = ttk.Separator(
-                self.record_frame, orient="horizontal", styl="grey.TSeparator"
+                self.record_frame, orient="horizontal", style="grey.TSeparator"
             )
             if self.text_size != 10:
                 text_size_multiplier = 1 + ((self.text_size - 10) / 10)
