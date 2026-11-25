@@ -211,7 +211,7 @@ class ClericalApp(tk.Tk):
         self.style = ttk.Style()
         self.style.configure(".", font=("Helvetica", f"{self.text_size}"))
 
-        # SHOW/HIDE DIFFERENCES CLASS VARAIBLES
+        # SHOW/HIDE DIFFERENCES CLASS VARIABLES
         # toggle on and off
         self.show_hide_diff = 0
         # a container to hold the names of all their tags
@@ -508,12 +508,8 @@ class ClericalApp(tk.Tk):
                 if col_header[0] not in self.columns_to_compare:
                     self.columns_to_compare.append(col_header[0])
 
-                # if match column not populated yet, keep checkbutton
-                # clickable
                 if self.data.loc[display_i, "Match"] == "":
                     exec(f'self.checkbutton{v}.config(state="normal")')
-
-                # else make it unclickable
                 else:
                     exec(f'self.checkbutton{v}.config(state="disabled")')
 
@@ -522,7 +518,7 @@ class ClericalApp(tk.Tk):
 
     def update_gui(self) -> None:
         """Update the GUI labels based on the records."""
-        # clear recordframe
+        # clear record frame
         for widget in self.record_frame.winfo_children():
             widget.destroy()
 
