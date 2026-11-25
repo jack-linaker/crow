@@ -6,7 +6,6 @@ file.
 
 import configparser
 import getpass
-import os
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -84,60 +83,31 @@ def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
     return blanks[0]
 
 
-class IntroWindow(tk.Tk):
-    """A window that prompts the user to choose their matching file."""
-
-    def __init__(self) -> None:
-        """Initialise the IntroWindow."""
-        super().__init__()
-        self.geometry("400x225")
-        self.title("Clerical Matching")
-        self.eval("tk::PlaceWindow . center")
-
-        self.content = ttk.Frame(self)
-        self.intro_frame = ttk.Frame(
-            self.content, borderwidth=5, relief="ridge", width=500, height=300
-        )
-        self.content.grid(column=0, row=0)
-        self.intro_frame.grid(column=0, row=0, columnspan=5, rowspan=5)
-
-        self.intro_text = ttk.Label(
-            self.content,
-            text='Welcome to the Clerical Matching Application.\nPlease click "Choose '
-            'File" to select your file\nand begin matching.',
-            font="Helvetica 10",
-        )
-        self.intro_text.grid(row=1, column=0, columnspan=4)
-
-        self.choose_file_button = ttk.Button(
-            self.content, text="Choose File", command=self.select_file
-        )
-        self.choose_file_button.grid(row=2, column=1, columnspan=1, sticky="new")
-
-    def select_file(self) -> None:
-        """Open a file select window and close the IntroWindow."""
-        self.selected_file = filedialog.askopenfilename(
-            filetypes=[("CSV files", "*.csv")]
-        )
-        self.destroy()
-
-
 class ClericalApp(tk.Tk):
-    """A window and allows users to clerically review records."""
+    """A window and allows users to clerically review records.
 
-    def __init__(
-        self,
-        data: pd.DataFrame,
-        filename_done,
-        filename_old,
-        settings: configparser.ConfigParser,
-    ) -> None:
-        """Initialise the ClericalApp."""
+    The app starts with no file loaded. A file is chosen with the "Open
+    file" button, which calls :meth:`open_file`.
+    """
+
+    def __init__(self, settings: configparser.ConfigParser) -> None:
+        """Initialise the ClericalApp with no file loaded."""
         super().__init__()
-        self.data = data
         self.settings = settings
-        self.filename_done = filename_done
-        self.filename_old = filename_old
+
+        # State that only exists once a file has been loaded.
+        self.paths: SessionPaths | None = None
+        self.data: pd.DataFrame | None = None
+        self.current_cluster: int | None = None
+        self.n_clusters = 0
+        self.current_rows: list[int] = []
+        self.is_resumed = False
+
+        # Records ticked in the current cluster, as a comma-joined
+        # string of record IDs, and rows in the cluster not yet given a
+        # decision.
+        self.selected_ids = ""
+        self.undecided_rows: list[int] = []
 
         # Set the window title.
         self.title("Clerical Matching")
@@ -153,15 +123,14 @@ class ClericalApp(tk.Tk):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
-        # Create the separate frames
-        # 1 - Tool Frame
+        # Create the tool frame.
         self.tool_frame = ttk.LabelFrame(self, text="Tools:")
         self.tool_frame.grid(
             row=0, column=0, columnspan=1, sticky="ew", padx=10, pady=10
         )
 
-        # 2 - Record Frame: Create a container to hold the scrollable
-        # canvas that will contain the record frame.
+        # Create a container to hold the scrollable canvas that will
+        # contain the record frame.
         self.record_container = ttk.Labelframe(self, text="Records")
         self.record_container.grid(row=1, column=0, padx=10, sticky="nsew")
 
@@ -184,7 +153,7 @@ class ClericalApp(tk.Tk):
         self.horizontal_scrollbar.pack(side="bottom", fill="x")
         self.canvas.pack(side="left", fill="both", expand=True)
 
-        # Create the record frame. Place the record frame in the canvas.
+        # Create the record frame and place it in the canvas.
         self.record_frame = ttk.Frame(self.canvas)
         self.canvas.create_window((0, 0), window=self.record_frame, anchor="nw")
 
@@ -200,58 +169,14 @@ class ClericalApp(tk.Tk):
             lambda e: self.canvas.xview_scroll(-1 * int(e.delta / 120), "units"),
         )
 
-        # 2 - Button Frame
+        # Create the button frame.
         self.button_frame = ttk.Frame(self)
         self.button_frame.grid(row=2, column=0, columnspan=1, padx=10, pady=10)
 
-        # list of record IDs that have not been matched yet
-        self.not_matched_yet = []
-
-        # create protocol for if user presses the 'X' (top right)
+        # Create a protocol for if user presses the 'X' (top right).
         self.protocol("WM_DELETE_WINDOW", self.on_exit)
 
-        if "Match" in self.data.columns:
-            self.matching_previously_began = 1
-        else:
-            self.data["Match"] = ""
-            self.matching_previously_began = 0
-
-        # create a sequential cluster id number from the cluster id
-        # variable
-        cluster_var = self.settings["cluster_id_number"]["cluster_id"]
-        self.data["cluster_sequential_number"] = pd.factorize(self.data[cluster_var])[0]
-
-        # list of cluster numbers over which to iterate
-        clusters_to_iterate = list(self.data["cluster_sequential_number"].unique())
-
-        # Start at the cluster of the first record without a match
-        # decision.
-        first_blank = first_blank_index(self.data, "Match")
-        self.cluster_index = (
-            None
-            if first_blank is None
-            else int(self.data.loc[first_blank, "cluster_sequential_number"])
-        )
-
-        # create a variable to indicate the lumber of cluster id's
-        self.num_clusters = len(clusters_to_iterate)
-
-        # get a list of the indices of the records contained within the
-        # current cluster.
-        self.display_indexes = self.data.index[
-            self.data["cluster_sequential_number"] == self.cluster_index
-        ].to_list()
-
-        # create a variable that indicates the length of the current
-        # cluster
-        self.len_current_cluster = len(
-            self.data["cluster_sequential_number"] == self.cluster_index
-        )
-
-        # create an empty string to record results
-        self.match_string = ""
-
-        # create the text size component
+        # Create the text size component.
         self.text_size = 10
         self.text_bold_boolean = 0
         self.text_bold = ""
@@ -260,25 +185,189 @@ class ClericalApp(tk.Tk):
         self.style.configure(".", font=("Helvetica", f"{self.text_size}"))
 
         # SHOW/HIDE DIFFERENCES CLASS VARIABLES
-        # toggle on and off
-        self.show_hide_diff = 0
-        # a container to hold the names of all their tags
+        # Toggle on and off.
+        self.show_hide_diff = False
+        # A container to hold the names of all their tags.
         self.tags_container = {}
-        # a dictionary containing column headers as keys and items of
-        # the first row as values
+        # A dictionary containing column headers as keys and items of
+        # the first row as values.
         self.comparison_values = {}
         # A list of all the columns that need comparing.
         self.columns_to_compare = []
 
-        # Create empty lists of labels
+        # Create empty lists of labels.
         self.non_iterated_labels = []
         self.iterated_labels = []
 
-        # ---------------------
-
+        self.draw_tool_frame()
         self.draw_record_frame()
         self.draw_button_frame()
-        self.draw_tool_frame()
+
+    @property
+    def record_id_col(self) -> str:
+        """The name of the column holding the unique record IDs."""
+        return self.settings["record_id_col"]["record_id"]
+
+    @property
+    def comment_box_enabled(self) -> bool:
+        """Whether the config asks for a comment box."""
+        return bool(int(self.settings["custom_settings"]["comment_box"]))
+
+    def report_callback_exception(self, exc, val, tb) -> None:
+        """Show unhandled errors in a dialog."""
+        messagebox.showerror("Unexpected error", f"{exc.__name__}: {val}", parent=self)
+
+    def abort_startup(self, message: str) -> None:
+        """Show a start-up error over the main window, then close."""
+        messagebox.showerror("Cannot start crow", message, parent=self)
+        self.destroy()
+
+    def open_file(self) -> None:
+        """Ask the user for a CSV and load it.
+
+        If a file is already loaded, the user is first asked whether to
+        save it.
+        """
+        if self.data is not None and not self._close_current_session():
+            return
+
+        chosen_path = filedialog.askopenfilename(
+            parent=self, filetypes=[("CSV files", "*.csv")]
+        )
+        if chosen_path:
+            self.load_file(chosen_path)
+
+    def _close_current_session(self) -> bool:
+        """Ask whether to save the loaded file, then unload it.
+
+        Returns
+        -------
+        ``False`` if the user cancelled or the save failed, in which
+        case the current file stays loaded.
+        """
+        should_save = messagebox.askyesnocancel(
+            "Save current file?",
+            "Do you want to save your progress on the current file before opening "
+            "another?\n\n"
+            "Yes: save and continue\n"
+            "No: continue without saving\n"
+            "Cancel: stay on the current file",
+            parent=self,
+        )
+        if should_save is None:
+            return False
+
+        if should_save:
+            if not self._save():
+                return False
+        else:
+            self._discard_session()
+
+        self._clear_session()
+        return True
+
+    def load_file(self, chosen_path: str | Path) -> None:
+        """Claim, read, validate, and display the chosen file."""
+        paths = resolve_session_paths(chosen_path, getpass.getuser())
+
+        # Renaming first claims the file for this user, and fails if the
+        # file is open in another program.
+        if paths.working != paths.original:
+            try:
+                paths.original.rename(paths.working)
+            except (PermissionError, FileNotFoundError):
+                self._show_file_in_use()
+                return
+
+        try:
+            data = pd.read_csv(paths.working, dtype=str, keep_default_na=False)
+
+            is_duplicate = data[self.record_id_col].duplicated()
+            if is_duplicate.any():
+                self._release_file(paths)
+                messagebox.showerror(
+                    "Duplicate record IDs",
+                    "The record ID(s) "
+                    f"{data.loc[is_duplicate, self.record_id_col].tolist()} are not "
+                    "unique.",
+                    parent=self,
+                )
+                return
+
+            if not self._start_session(data, paths):
+                self._release_file(paths)
+                messagebox.showinfo(
+                    "Matching completed",
+                    "Every record in this file already has a decision. Please select a "
+                    "different file.",
+                    parent=self,
+                )
+        except PermissionError:
+            self._release_file(paths)
+            self._show_file_in_use()
+        except Exception:
+            self._release_file(paths)
+            raise
+
+    def _start_session(self, data: pd.DataFrame, paths: SessionPaths) -> bool:
+        """Load a DataFrame into the app.
+
+        Returns
+        -------
+        ``False`` if every record already has a decision, in which case
+        nothing is loaded.
+        """
+        is_resumed = "Match" in data.columns
+        if not is_resumed:
+            data["Match"] = ""
+
+        # Create a sequential cluster ID number from the cluster ID
+        # variable.
+        cluster_var = self.settings["cluster_id_number"]["cluster_id"]
+        data["cluster_sequential_number"] = pd.factorize(data[cluster_var])[0]
+
+        # Start at the cluster of the first record without a match
+        # decision.
+        first_blank = first_blank_index(data, "Match")
+        if first_blank is None:
+            return False
+
+        self.data = data
+        self.paths = paths
+        self.is_resumed = is_resumed
+        self.n_clusters = data["cluster_sequential_number"].nunique()
+        self.current_cluster = int(data.loc[first_blank, "cluster_sequential_number"])
+        self.current_rows = self._rows_in_cluster(self.current_cluster)
+
+        self.selected_ids = ""
+        self.undecided_rows.clear()
+        self.tags_container = {}
+        self.comparison_values = {}
+        self.columns_to_compare = []
+        self.show_hide_diff = False
+        self.update_gui()
+        return True
+
+    def _rows_in_cluster(self, cluster: int) -> list[int]:
+        """Get the row labels of the records in a cluster."""
+        return self.data.index[
+            self.data["cluster_sequential_number"] == cluster
+        ].to_list()
+
+    @staticmethod
+    def _release_file(paths: SessionPaths) -> None:
+        """Undo the in-progress rename."""
+        if paths.working != paths.original and paths.working.exists():
+            paths.working.rename(paths.original)
+
+    def _show_file_in_use(self) -> None:
+        """Tell the user the chosen file is open elsewhere."""
+        messagebox.showerror(
+            "File in use",
+            "This clerical sample is open in another program. Please close it and try "
+            "again.",
+            parent=self,
+        )
 
     def _on_record_frame_configure(self, event: tk.Event) -> None:
         """Ensure scrollregion is as tall as the canvas."""
@@ -287,86 +376,25 @@ class ClericalApp(tk.Tk):
         bottom = max(y2, canvas_height)
         self.canvas.configure(scrollregion=(x1, y1, x2, bottom))
 
-    def draw_button_frame(self) -> None:
-        """Draw the button frame and widgets."""
-        self.match_button = tk.Button(
-            self.button_frame,
-            text="Match",
-            font=f"Helvetica {self.text_size}",
-            command=lambda: self.update_index(1),
-            bg="DarkSeaGreen1",
-        )
-        self.match_button.grid(row=0, column=0, columnspan=1, padx=15, pady=10)
-        self.non_match_button = tk.Button(
-            self.button_frame,
-            text="No more matches",
-            font=f"Helvetica {self.text_size}",
-            command=lambda: self.update_index(0),
-            bg="light salmon",
-        )
-        self.non_match_button.grid(row=0, column=1, columnspan=1, padx=15, pady=10)
-
-        self.back_button = tk.Button(
-            self.button_frame,
-            text="Back",
-            font=f"Helvetica {self.text_size}",
-            command=self.go_back,
-        )
-        self.back_button.grid(row=0, column=2, columnspan=1, padx=15, pady=10)
-
-        self.select_all_button = tk.Button(
-            self.button_frame,
-            text="Select All",
-            font=f"Helvetica {self.text_size}",
-            command=self.select_all_checkboxes,
-            bg="LightBlue1",
-        )
-        self.select_all_button.grid(row=0, column=3, padx=15, pady=10)
-
-        # disable back button if no previous clusters exist
-        if self.cluster_index == 0 and self.current_num_cluster_decisions() == 0:
-            self.back_button.config(state="disabled")
-
-        # Add in the comment widget based on config option
-        if int(self.settings["custom_settings"]["commentbox"]):
-            # create comments column if one doesn't exist
-            if "Comments" not in self.data:
-                self.data["Comments"] = ""
-
-            # Get the position info from button 1
-            info_button = self.match_button.grid_info()
-
-            self.comment_label = ttk.Label(
-                self.button_frame,
-                text="Comment:",
-                font=f"Helvetica {self.text_size} bold",
-            )
-            self.comment_label.grid(
-                row=info_button["row"] + 1, column=0, columnspan=1, sticky="e"
-            )
-
-            self.comment_entry = ttk.Combobox(self.button_frame)
-            self.comment_entry.grid(
-                row=info_button["row"] + 1,
-                column=1,
-                columnspan=3,
-                sticky="sew",
-                padx=5,
-                pady=5,
-            )
-
-            if (self.settings["custom_settings"]["comment_values"]) is not None:
-                self.comment_entry["values"] = (
-                    self.settings["custom_settings"]["comment_values"]
-                ).split(",")
-
     def draw_tool_frame(self) -> None:
         """Draw the tool frame and widgets."""
+        has_data = self.data is not None
+        state = "normal" if has_data else "disabled"
+
         # Configure the grid so the record counter can move to the right
         # of the tool frame.
         self.tool_frame.grid_columnconfigure(9, weight=1)
 
-        # Create separators for tool frame buttons.
+        # Open file button; always usable. If a file is loaded, the user
+        # is asked whether to save it first.
+        self.open_button = tk.Button(
+            self.tool_frame,
+            text="Open file",
+            font=f"Helvetica {self.text_size}",
+            command=self.open_file,
+        )
+        self.open_button.grid(row=0, column=0, padx=5, pady=5)
+
         self.separator_tf_1 = ttk.Separator(self.tool_frame, orient="vertical")
         self.separator_tf_1.grid(
             row=0, column=3, rowspan=1, sticky="ns", padx=10, pady=5
@@ -376,14 +404,16 @@ class ClericalApp(tk.Tk):
             row=0, column=7, rowspan=1, sticky="ns", padx=10, pady=5
         )
 
-        # Highlighter.
         self.highlighter_button = tk.Checkbutton(
             self.tool_frame,
             indicatoron=False,
             selectcolor="white",
             text="show/hide differences",
             font=f"Helvetica {self.text_size}",
-            command=lambda: self.show_hide_differences(self.show_hide_diff),
+            command=lambda: self.show_hide_differences(
+                highlight_on=self.show_hide_diff
+            ),
+            state=state,
         )
         self.highlighter_button.grid(row=0, column=2, padx=5, pady=5)
 
@@ -407,7 +437,6 @@ class ClericalApp(tk.Tk):
         )
         self.text_bigger_button.grid(row=0, column=5, sticky="w", pady=5, padx=2)
 
-        # Make text bold button.
         self.bold_button = tk.Button(
             self.tool_frame,
             text="B",
@@ -418,46 +447,43 @@ class ClericalApp(tk.Tk):
         )
         self.bold_button.grid(row=0, column=6, sticky="w", pady=5)
 
-        # Save and close button.
         self.save_button = tk.Button(
             self.tool_frame,
             text="Save and Close",
             font=f"Helvetica {self.text_size}",
             command=self.save_and_close,
+            state=state,
         )
         self.save_button.grid(row=0, column=8, sticky="e", padx=5, pady=5)
 
         # Current cluster counter.
-        count_msg = f"Cluster: {self.cluster_index + 1} / {self.num_clusters}"
-        # Try to calculate and display remaining # clusters for
-        # matching.
-        try:
-            self.counter_matches = ttk.Label(
-                self.tool_frame, text=count_msg, font=f"Helvetica {self.text_size}"
-            )
-            self.counter_matches.grid(row=0, column=9, padx=10, sticky="e")
-
-        # Except when matching is completed.
-        except TypeError:
-            messagebox.showinfo(
-                title="Matching completed",
-                message="Please select a different file to clerically match",
-            )
-
-            # Close down the application.
-            self.destroy()
+        if has_data:
+            count_msg = f"Cluster: {self.current_cluster + 1} / {self.n_clusters}"
+        else:
+            count_msg = "Cluster: - / -"
+        self.counter_matches = ttk.Label(
+            self.tool_frame, text=count_msg, font=f"Helvetica {self.text_size}"
+        )
+        self.counter_matches.grid(row=0, column=9, padx=10, sticky="e")
 
     def draw_record_frame(self) -> None:
         """Draw the record frame and widgets."""
+        if self.data is None:
+            ttk.Label(
+                self.record_frame,
+                text='No file loaded. Click "Open file" to begin.',
+                font=f"Helvetica {self.text_size}",
+            ).grid(row=0, column=0, padx=20, pady=20)
+            return
+
         num_match_cols = 0
         # Create column header labels and place all them on row 1,
-        # column n+1
+        # column n + 1.
         for n, column_title in enumerate(
             self.settings.options("column_headers_and_order")
         ):
             # Remove spaces from the user input and split them into
-            # different components
-
+            # different components.
             col_header = (
                 self.settings["column_headers_and_order"][column_title]
                 .replace(" ", "")
@@ -473,18 +499,18 @@ class ClericalApp(tk.Tk):
             )
 
             # Add the executed self.labels for the column headers to the
-            # non_iterated_labels list
+            # non_iterated_labels list.
             self.non_iterated_labels.append(column_title)
             num_match_cols += 1
 
-        # iterate over column info and order.
+        # Iterate over column info and order.
         for n, columnfile_title in enumerate(
             self.settings.options("columnfile_info_and_order")
         ):
             row_num = 3
             sep_row = 4
 
-            # create a style for header separator
+            # Create a style for header separator.
             style = ttk.Style()
             style.configure("grey.TSeparator", background="Wheat4")
             header_separator = ttk.Separator(
@@ -492,11 +518,10 @@ class ClericalApp(tk.Tk):
             )
             if self.text_size != 10:
                 text_size_multiplier = 1 + ((self.text_size - 10) / 10)
-
             elif self.text_size == 10:
                 text_size_multiplier = 1
 
-                # grid separator
+            # Grid separator.
             header_separator.grid(
                 row=2,
                 column=0,
@@ -506,39 +531,39 @@ class ClericalApp(tk.Tk):
                 ipady=1,
             )
 
-            for v, display_i in enumerate(self.display_indexes):
+            for v, row_label in enumerate(self.current_rows):
                 col_header = (
                     self.settings["columnfile_info_and_order"][columnfile_title]
                     .replace(" ", "")
                     .split(",")
                 )
 
-                # create a text label
+                # Create a text label.
                 exec(
                     f'self.{col_header[0]}row{v} = tk.Text(self.record_frame, height=1, relief="flat", bg="gray93")'
                 )
 
-                # Enter in the text from the df
+                # Enter in the text from the df.
                 exec(
-                    f'self.{col_header[0]}row{v}.insert("1.0", self.data["{col_header[0]}"][{display_i}])'
+                    f'self.{col_header[0]}row{v}.insert("1.0", self.data["{col_header[0]}"][{row_label}])'
                 )
 
-                # configure Text so that it is a specified width, font
-                # and cant be interacted with
+                # Configure Text so that it is a specified width, font
+                # and cannot be interacted with.
                 exec(
-                    f'self.{col_header[0]}row{v}.config(width=len(self.data["{col_header[0]}"][{display_i}]) + 10, font=f"Helvetica {self.text_size} {self.text_bold}", state="disabled")'
+                    f'self.{col_header[0]}row{v}.config(width=len(self.data["{col_header[0]}"][{row_label}]) + 10, font=f"Helvetica {self.text_size} {self.text_bold}", state="disabled")'
                 )
 
-                # grid the text label to the widget.
+                # Grid the text label to the widget.
                 exec(
                     f'self.{col_header[0]}row{v}.grid(row={row_num}, column={n + 1}, columnspan=1, padx=10, pady=3, sticky="w")'
                 )
 
-                # create a checkbutton and append it to the list of
+                # Create a checkbutton and append it to the list of
                 # checkbutton variables.
-                exec(f"self.check_{v}= tk.IntVar()")
+                exec(f"self.check_{v} = tk.IntVar()")
                 exec(
-                    f"self.checkbutton{v}=tk.Checkbutton(self.record_frame, variable=self.check_{v})"
+                    f"self.checkbutton{v} = tk.Checkbutton(self.record_frame, variable=self.check_{v})"
                 )
                 exec(f"self.checkbutton{v}.deselect()")
                 exec(f"self.checkbutton{v}.grid(row={row_num}, column=0)")
@@ -556,7 +581,7 @@ class ClericalApp(tk.Tk):
                 if col_header[0] not in self.columns_to_compare:
                     self.columns_to_compare.append(col_header[0])
 
-                if self.data.loc[display_i, "Match"] == "":
+                if self.data.loc[row_label, "Match"] == "":
                     exec(f'self.checkbutton{v}.config(state="normal")')
                 else:
                     exec(f'self.checkbutton{v}.config(state="disabled")')
@@ -564,38 +589,117 @@ class ClericalApp(tk.Tk):
                 row_num += 2
                 sep_row += 2
 
+    def draw_button_frame(self) -> None:
+        """Draw the button frame and widgets."""
+        has_data = self.data is not None
+        state = "normal" if has_data else "disabled"
+
+        self.match_button = tk.Button(
+            self.button_frame,
+            text="Match",
+            font=f"Helvetica {self.text_size}",
+            command=lambda: self.update_index(is_match=True),
+            bg="DarkSeaGreen1",
+            state=state,
+        )
+        self.match_button.grid(row=0, column=0, columnspan=1, padx=15, pady=10)
+        self.non_match_button = tk.Button(
+            self.button_frame,
+            text="No more matches",
+            font=f"Helvetica {self.text_size}",
+            command=lambda: self.update_index(is_match=False),
+            bg="light salmon",
+            state=state,
+        )
+        self.non_match_button.grid(row=0, column=1, columnspan=1, padx=15, pady=10)
+
+        self.back_button = tk.Button(
+            self.button_frame,
+            text="Back",
+            font=f"Helvetica {self.text_size}",
+            command=self.go_back,
+            state=state,
+        )
+        self.back_button.grid(row=0, column=2, columnspan=1, padx=15, pady=10)
+
+        self.select_all_button = tk.Button(
+            self.button_frame,
+            text="Select All",
+            font=f"Helvetica {self.text_size}",
+            command=self.select_all_checkboxes,
+            bg="LightBlue1",
+            state=state,
+        )
+        self.select_all_button.grid(row=0, column=3, padx=15, pady=10)
+
+        if not has_data:
+            return
+
+        # Disable back button if no previous clusters exist.
+        if self.current_cluster == 0 and self.current_num_cluster_decisions() == 0:
+            self.back_button.config(state="disabled")
+
+        # Add in the comment widget based on config option.
+        if self.comment_box_enabled:
+            # Create comments column if one does not exist.
+            if "Comments" not in self.data:
+                self.data["Comments"] = ""
+
+            # Get the position info from button 1.
+            info_button = self.match_button.grid_info()
+
+            self.comment_label = ttk.Label(
+                self.button_frame,
+                text="Comment:",
+                font=f"Helvetica {self.text_size} bold",
+            )
+            self.comment_label.grid(
+                row=info_button["row"] + 1, column=0, columnspan=1, sticky="e"
+            )
+
+            self.comment_entry = ttk.Combobox(self.button_frame)
+            self.comment_entry.grid(
+                row=info_button["row"] + 1,
+                column=1,
+                columnspan=3,
+                sticky="sew",
+                padx=5,
+                pady=5,
+            )
+
+            comment_values = self.settings["custom_settings"]["comment_values"]
+            if comment_values:
+                self.comment_entry["values"] = comment_values.split(",")
+
     def update_gui(self) -> None:
         """Update the GUI labels based on the records."""
-        # clear record frame
+        for widget in self.button_frame.winfo_children():
+            widget.destroy()
         for widget in self.record_frame.winfo_children():
             widget.destroy()
-
         for widget in self.tool_frame.winfo_children():
             widget.destroy()
 
-        for widget in self.button_frame.winfo_children():
-            widget.destroy()
-
-        # redraw everything in record_frame
+        self.draw_tool_frame()
         self.draw_record_frame()
         self.draw_button_frame()
-        self.draw_tool_frame()
 
-        # clear commentbox entry
-        if int(self.settings["custom_settings"]["commentbox"]):
-            self.comment_entry.delete(0, "end")
+        if self.data is not None:
+            # Clear comment box entry.
+            if self.comment_box_enabled:
+                self.comment_entry.delete(0, "end")
 
-        # disable back button if no previous clusters exist
-        if self.cluster_index == 0 and self.current_num_cluster_decisions() == 0:
-            self.back_button.config(state="disabled")
-        else:
-            self.back_button.config(state="normal")
+            # Disable back button if no previous clusters exist.
+            if self.current_cluster == 0 and self.current_num_cluster_decisions() == 0:
+                self.back_button.config(state="disabled")
+            else:
+                self.back_button.config(state="normal")
 
         self.tags_container = {}
         self.comparison_values = {}
 
-        if self.show_hide_diff == 1:
-            self.show_hide_differences(0)
+        if self.show_hide_diff:
+            self.show_hide_differences(highlight_on=False)
 
     def make_text_bold(self) -> None:
         """Toggle text boldness."""
@@ -608,27 +712,36 @@ class ClericalApp(tk.Tk):
 
         self.update_gui()
 
+    def change_text_size(self, size_change) -> None:
+        """Change the size of the text.
+
+        Parameters
+        ----------
+        size_change : int - boolean
+            By how much should the text size change?
+        """
+        # Depending on the argument passed - increase/decrease text
+        # size/geometry parameters.
+        if size_change:
+            self.text_size += 1
+        else:
+            self.text_size -= 1
+
+        self.update_gui()
+
     def get_matches(self) -> None:
-        """Create a string of matches identified in a cluster."""
-        # create, as a local variable, the list of matches within the
-        # current cluster
-        list_of_matches = []
-
-        # add to the list of matches; the index of any that are selected
+        """Create a string of the record IDs ticked in the current cluster."""
+        # Add to the list of matches; the index of any that are selected
         # by the checkbox.
-        for v, display_i in enumerate(self.display_indexes):
-            status = eval(f"self.check_{v}.get()")
-            if status:
-                list_of_matches.append(display_i)
+        ticked_rows = []
+        for v, row_label in enumerate(self.current_rows):
+            if getattr(self, f"check_{v}").get():
+                ticked_rows.append(row_label)
 
-        # Creates a string that is the record id's that match; separated
-        # by a comma. Assign string to global variable
-        # self.match_string.
-        for i in list_of_matches:
-            temp_string = (
-                str(self.data[self.settings["record_id_col"]["record_id"]][i]) + ","
-            )
-            self.match_string = self.match_string + temp_string
+        # Creates a string that is the record IDs that match; separated
+        # by a comma.
+        for row_label in ticked_rows:
+            self.selected_ids += str(self.data[self.record_id_col][row_label]) + ","
 
     def current_num_cluster_decisions(self):
         """Get the number of matches in the current cluster.
@@ -639,134 +752,171 @@ class ClericalApp(tk.Tk):
             The number of records in the currently selected cluster that
             have been marked as a match.
         """
-        # list containing all record IDs for records marked as matches
-        # in current cluster
-        current_cluster_decisions = [
-            self.data.loc[i, "Match"] for i in self.display_indexes
-        ]
+        # Counting records as a match if there is something in their
+        # corresponding match column.
+        return sum(self.data.loc[i, "Match"] != "" for i in self.current_rows)
 
-        # counting records as a match if there's something in their
-        # corresponding match column
-        current_num_cluster_decisions = len(
-            [record for record in current_cluster_decisions if record != ""]
-        )
-
-        return current_num_cluster_decisions
-
-    def update_df(self, event) -> None:
+    def update_df(self, *, is_match: bool) -> None:
         """Update the DataFrame with the matching outcome.
-
-        Runs when the match button is selected.
 
         Parameters
         ----------
-        event : int
-            1 if the match button is pressed by user, 0 if the no more
-            matches button is pressed.
+        is_match
+            ``True`` if the match button was pressed, ``False`` if the
+            no more matches button was pressed.
         """
-        # create a list of checkboxes ticked by the user
-        checkboxes_selected = self.match_string.split(",")
+        # Create a list of checkboxes ticked by the user.
+        checkboxes_selected = self.selected_ids.split(",")
 
-        # if match button pressed
-        if event == 1:
-            # for each record in the current cluster
-            for i in self.display_indexes:
-                # if 1 or 0 records are selected, present user with
-                # warning
+        if is_match:
+            # For each record in the current cluster.
+            for i in self.current_rows:
+                # If 1 or 0 records are selected, present user with
+                # warning.
                 if len(checkboxes_selected) <= 2:
                     messagebox.showwarning(
-                        message="Two or more records must be selected to make a match"
+                        message="Two or more records must be selected to make a match",
+                        parent=self,
                     )
-
                     break
 
-                # otherwise if the match column is currently empty
+                # Otherwise if the match column is currently empty.
                 if self.data.loc[i, "Match"] == "":
-                    # if a record is selected by checkbutton
-                    if (
-                        self.data[self.settings["record_id_col"]["record_id"]][i]
-                        in self.match_string
-                    ):
-                        # append currently selected records' record ids
-                        # to the match column
-                        self.data.loc[i, "Match"] = self.match_string
+                    # If a record is selected by checkbutton.
+                    if self.data[self.record_id_col][i] in self.selected_ids:
+                        # Append currently selected records' record IDs
+                        # to the match column.
+                        self.data.loc[i, "Match"] = self.selected_ids
 
-                        # remove matched records in cluster from list of
-                        # those not yet matched
+                        # Remove matched records in cluster from list of
+                        # those not yet matched.
                         try:
-                            self.not_matched_yet.remove(i)
+                            self.undecided_rows.remove(i)
 
-                        # for cases where matched records have already
-                        # been removed (big clusters)
+                        # For cases where matched records have already
+                        # been removed (big clusters).
                         except ValueError:
                             pass
 
-                        # if commentbox specified in config
-                        if int(self.settings["custom_settings"]["commentbox"]):
-                            # for each row where checkbox selected,
-                            # append the commentbox contents
+                        # If comment box specified in config.
+                        if self.comment_box_enabled:
+                            # For each row where checkbox selected,
+                            # append the comment box contents.
                             self.data.loc[i, "Comments"] = self.comment_entry.get()
 
-                    # append those not selected by checkbutton to list
-                    # of those not yet matched
+                    # Append those not selected by checkbutton to list
+                    # of those not yet matched.
                     else:
-                        self.not_matched_yet.append(i)
-                else:
-                    pass
+                        self.undecided_rows.append(i)
 
-            # if there are 1 or 0 records remaining without matching
-            # decisions
-            if (len(self.display_indexes) - self.current_num_cluster_decisions()) <= 1:
-                # for this remaining record, mark as a non-match
-                for i in self.not_matched_yet:
+            # If there are 1 or 0 records remaining without matching
+            # decisions.
+            if (len(self.current_rows) - self.current_num_cluster_decisions()) <= 1:
+                # For this remaining record, mark as a non-match.
+                for i in self.undecided_rows:
                     self.data.loc[i, "Match"] = "No match in cluster"
-
-        # if non-match button clicked
         else:
-            # mark each record in cluster that has a null match decision
-            # as a non-match
-            for i in self.display_indexes:
+            # Mark each record in cluster that has a null match decision
+            # as a non-match.
+            for i in self.current_rows:
                 if self.data.loc[i, "Match"] == "":
                     self.data.loc[i, "Match"] = "No match in cluster"
 
-                    # if commentbox specified in config
-                    if int(self.settings["custom_settings"]["commentbox"]):
+                    # If comment box specified in config.
+                    if self.comment_box_enabled:
                         self.data.loc[i, "Comments"] = self.comment_entry.get()
 
-    def go_back(self) -> None:
-        """Go back to the previous cluster."""
-        # get the number of decisions made in current cluster
-        num_decisions = self.current_num_cluster_decisions()
+    def update_index(self, *, is_match: bool) -> None:
+        """Record the decision, then move on to the next cluster if done.
 
-        # update cluster_index IF there are no decisions in current
-        # cluster
-        if num_decisions == 0:
-            self.cluster_index -= 1
-            self.display_indexes = self.data.index[
-                self.data["cluster_sequential_number"] == self.cluster_index
-            ].to_list()
+        Parameters
+        ----------
+        is_match
+            ``True`` if the match button was pressed, ``False`` if the
+            no more matches button was pressed.
+        """
+        # Update the list of matching record IDs.
+        self.get_matches()
 
-        # reset new (previous record) to empty strings
-        for i in self.display_indexes:
-            self.data.loc[i, "Match"] = ""
-            self.data.loc[i, "Comments"] = ""
-
-        # clean the match string
-        self.match_string = ""
-
-        # clear list of not matched yet
-        self.not_matched_yet.clear()
+        # Update the underlying DataFrame with matching record IDs.
+        self.update_df(is_match=is_match)
 
         self.update_gui()
 
-        # configure match_buttons to normal
+        # Reset match string so different pairings can be made in that
+        # cluster.
+        self.selected_ids = ""
+
+        # Clear the list of records in cluster remaining unmatched.
+        self.undecided_rows.clear()
+
+        # If match button has been clicked and there are still unmatched
+        # records in cluster, stay on this cluster
+        cluster_has_undecided = (
+            len(self.current_rows) > self.current_num_cluster_decisions()
+        )
+        if is_match and cluster_has_undecided:
+            return
+
+        # Otherwise no more matches can be made in this cluster, so move
+        # to the next one.
+        self.current_cluster += 1
+        self.current_rows = self._rows_in_cluster(self.current_cluster)
+        self.tags_container = {}
+
+        if not self.all_clusters_done():
+            self.update_gui()
+
+    def all_clusters_done(self) -> bool:
+        """Check if all clusters have a match decision.
+
+        If so, disables the match buttons and tells the user to save.
+
+        Returns
+        -------
+        bool
+            ``True`` if there are no more clusters to display.
+        """
+        if self.current_cluster > (self.n_clusters - 1):
+            self.match_button.configure(state="disabled")
+            self.non_match_button.configure(state="disabled")
+
+            self.match_done = ttk.Label(
+                self, text="Matching Finished. Press save and close.", foreground="red"
+            )
+            self.match_done.grid(row=1, column=0, columnspan=1)
+
+            return True
+        return False
+
+    def go_back(self) -> None:
+        """Go back to the previous cluster."""
+        # Update current_cluster IF there are no decisions in current
+        # cluster.
+        if self.current_num_cluster_decisions() == 0:
+            self.current_cluster -= 1
+            self.current_rows = self._rows_in_cluster(self.current_cluster)
+
+        # Reset new (previous record) to empty strings.
+        for i in self.current_rows:
+            self.data.loc[i, "Match"] = ""
+            self.data.loc[i, "Comments"] = ""
+
+        # Clean the selection.
+        self.selected_ids = ""
+
+        # Clear list of not matched yet.
+        self.undecided_rows.clear()
+
+        self.update_gui()
+
         self.match_button.config(state="normal")
         self.non_match_button.config(state="normal")
 
-        # handling when user presses back button on the first cluster in
-        # the data
+        # Handling when user presses back button on the first cluster in
+        # the data.
         try:
-            self.matchdone.destroy()
+            self.match_done.destroy()
         except AttributeError:
             pass
 
@@ -776,110 +926,68 @@ class ClericalApp(tk.Tk):
         Disabled checkboxes (rows where "Match" value is already
         populated) are left unchanged.
         """
-        for i in range(len(self.display_indexes)):
+        for i in range(len(self.current_rows)):
             checkbutton = getattr(self, f"checkbutton{i}")
             if str(checkbutton.cget("state")) == "normal":
                 checkbutton.select()
 
-    def check_matching_done(self):
-        """Check if all clusters have a match decision.
+    def show_hide_differences(self, *, highlight_on: bool) -> None:
+        """Toggle highlight of record value differences.
 
-        Checks if the number of iterations is greater than the number of
-        rows; and breaks the loop if so.
-
-        Returns
-        -------
-        bool
-            Dictates whether to stop displaying any more records and
-            close the app or continue updating the app:
-
-            - 1 = Stop the GUI.
-            - 0 = Continue updating the GUI.
+        Parameters
+        ----------
+        highlight_on
+            Whether differences are currently highlighted. If not, they
+            are highlighted; if so, the highlighting is removed.
         """
-        # Query whether the current record matches the total number of
-        # records
-        if self.cluster_index > (self.num_clusters - 1):
-            # disable the match and Non-match buttons
-            self.match_button.configure(state="disabled")
-            self.non_match_button.configure(state="disabled")
-            # inform the user that matching is finished
-            self.matchdone = ttk.Label(
-                self, text="Matching Finished. Press save and close.", foreground="red"
-            )
-            self.matchdone.grid(row=1, column=0, columnspan=1)
-
-            return 1
-        return 0
-
-    def save_and_close(self) -> None:
-        """Save the DataFrame and close the GUI."""
-        try:
-            if self.cluster_index == (self.num_clusters):
-                os.rename(self.filename_old, self.filename_done)
-                self.data.to_csv(self.filename_done, index=False)
-            else:
-                self.data.to_csv(self.filename_old, index=False)
-
-            self.destroy()
-        except PermissionError:
-            messagebox.showwarning(
-                message="This clerical sample is already open in another program. "
-                "Please close that program."
-            )
-
-    def show_hide_differences(self, toggle) -> None:
-        """Toggle highlight of record value differences."""
-        if toggle == 0:
-            # make show show diff variable 1 so that next time this
-            # function is called it will remove tags
-            self.show_hide_diff = 1
+        if not highlight_on:
+            # Next time this function is called it will remove tags.
+            self.show_hide_diff = True
 
             # For the first row in the cluster: for each column to
-            # compare; add col and value to self.comparisso_values
+            # compare; add col and value to self.comparison_values
             for col in self.columns_to_compare:
-                self.comparison_values[col] = self.data.loc[
-                    self.display_indexes[0], col
-                ]
+                self.comparison_values[col] = self.data.loc[self.current_rows[0], col]
 
-                # create a dictionary for the current comparison
+                # Create a dictionary for the current comparison.
                 current_comparison = {}
 
-                # for each comparison row
-                for n, current_comparison_row in enumerate(self.display_indexes[1:]):
-                    # create column:value pair
+                # For each comparison row.
+                for n, current_comparison_row in enumerate(self.current_rows[1:]):
+                    # Create column: value pair.
                     current_comparison[col] = self.data.loc[current_comparison_row, col]
-                    # For the values in datarows that need to be
-                    # highlighted
+                    # For the values in data rows that need to be
+                    # highlighted.
 
                     # Some empty variables to control the flow of the
                     # difference indicator: a list of list to hold start
                     # and end of difference value:
                     char_consistent = []
 
-                    # a list of the start and end value of differences
+                    # A list of the start and end value of differences
                     # for the current iteration:
                     container = []
                     string_start = 1
                     string_end = 0
                     count = 0
 
-                    # zip comparison values and current comparison and
-                    # compare each zipped item
+                    # Zip comparison values and current comparison and
+                    # compare each zipped item.
                     for char_comparison, char_highlight in zip(
                         self.comparison_values[col], current_comparison[col]
                     ):
-                        # if the comparison char is not the same as the
-                        # highlighter char
+                        # If the comparison char is not the same as the
+                        # highlighter char.
                         if char_comparison != char_highlight:
-                            # if this is the first diff append count to
-                            # container
+                            # If this is the first diff append count to
+                            # container.
                             if string_start:
-                                # start the container values
+                                # Start the container values.
                                 container.append(count)
 
                                 string_start = 0
 
-                            # if we are at the end of string comparison
+                            # If we are at the end of string comparison.
                             if (
                                 count
                                 == min(
@@ -889,29 +997,28 @@ class ClericalApp(tk.Tk):
                                 - 1
                             ):
                                 container.append(count + 1)
-                                # pass this start and end values to the
-                                # overall container
+                                # Pass this start and end values to the
+                                # overall container.
                                 char_consistent.append(container)
-
                         elif char_comparison == char_highlight:
                             if string_end == string_start:
-                                # add it to the container to complete
-                                # the char number differences
+                                # Add it to the container to complete
+                                # the char number differences.
                                 container.append(count)
 
-                                # restart this variable
+                                # Restart this variable.
                                 string_start = 1
 
-                                # pass this start and end values to the
-                                # overall container
+                                # Pass this start and end values to the
+                                # overall container.
                                 char_consistent.append(container)
 
                                 container = []
-                        # increase the count
+                        # Increase the count.
                         count += 1
 
-                    # for each tag # in char consistent create the tag
-                    # and save the tag name
+                    # For each tag # in char consistent create the tag
+                    # and save the tag name.
                     for tag_adder in range(len(char_consistent)):
                         if col in self.tags_container:
                             temp_val = f"{col}_diff{str(tag_adder)}"
@@ -919,7 +1026,6 @@ class ClericalApp(tk.Tk):
                                 self.tags_container[col].append(
                                     f"{col}_diff{str(tag_adder)}"
                                 )
-
                         else:
                             self.tags_container[col] = [f"{col}_diff{str(tag_adder)}"]
 
@@ -930,167 +1036,100 @@ class ClericalApp(tk.Tk):
                         exec(
                             f'self.{col}row{n + 1}.tag_config(f"{col}_diff{str(tag_adder)}", background="yellow", foreground="black")'
                         )
-
         else:
-            # reset this variable
-            self.show_hide_diff = 1
-
-            # for all variable labels with differences - remove the tag labels
-            for n in range(0, len(self.display_indexes) - 1):
-                # for columns in self.columns_to_compare:
+            # For all variable labels with differences - remove the tag
+            # labels.
+            for n in range(0, len(self.current_rows) - 1):
                 for col, value in self.tags_container.items():
                     for item in value:
                         exec(f'self.{col}row{n + 1}.tag_remove("{item}", "1.0", "end")')
 
-            self.show_hide_diff = 0
+            self.show_hide_diff = False
 
-    def update_index(self, event) -> None:
-        """Update the index that cycles through the DataFrame.
+    def _save(self) -> bool:
+        """Write the current progress to disk.
 
-        This function updates the overall index variable which cycles
-        through the clerical matching file. Additional functionality is
-        directing to other functions to update the file and finally
-        updating the GUI with the next record to be clerically matched.
-
-        Parameters
-        ----------
-        event : int - boolean
-            Determines where to add a 1 or a 0 to the DataFrame.
+        Returns
+        -------
+        ``False`` if the file could not be written because it is open in
+        another program.
         """
-        # Update the list of matching record IDs
-        self.get_matches()
+        try:
+            self.data.to_csv(self.paths.working, index=False)
+            if self.current_cluster == self.n_clusters:
+                # Matching is complete, so mark the file as done.
+                self.paths.working.replace(self.paths.completed)
+        except PermissionError:
+            messagebox.showwarning(
+                message="This clerical sample is already open in another program. "
+                "Please close that program.",
+                parent=self,
+            )
+            return False
+        return True
 
-        # update the underlying dataframe with matching record IDs
-        self.update_df(event)
+    def save_and_close(self) -> None:
+        """Save the DataFrame and close the GUI."""
+        if self._save():
+            self.destroy()
 
-        self.update_gui()
-
-        # reset match string so different pairings can be made in that
-        # cluster
-        self.match_string = ""
-
-        # clear the list of records in cluster remaining unmatched
-        self.not_matched_yet.clear()
-
-        # if match button has been clicked and there are still unmatched
-        # records in cluster
-        if (
-            len(self.display_indexes) > self.current_num_cluster_decisions()
-            and event == 1
-        ):
-            pass
-
-        # if no more matches can be made in cluster OR no more matches
-        # button is clicked
-        else:
-            # update the cluster_index and display indexes to reference
-            # the new cluster
-            self.cluster_index += 1
-            self.display_indexes = self.data.index[
-                self.data["cluster_sequential_number"] == self.cluster_index
-            ].to_list()
-            self.len_current_cluster = len(self.display_indexes)
-
-            stp_gui = self.check_matching_done()
-            self.tags_container = {}
-
-            # Check if reached the end of the script
-            if stp_gui:
-                pass
-                # could add in additional functionality here to do with
-                # saving the file
-            else:
-                self.update_gui()
-
-    def change_text_size(self, size_change) -> None:
-        """Change the size of the text.
-
-        Parameters
-        ----------
-        size_change : int - boolean
-            By how much should the text size change?
-        """
-        # depending on the argument passed - increase/decrease text
-        # size/geometry parameters
-        if size_change:
-            self.text_size += 1
-        else:
-            self.text_size -= 1
-
-        self.update_gui()
+    def _discard_session(self) -> None:
+        """Give up on the current file without saving."""
+        # If this is the first session on this file, remove the user's
+        # name and the in-progress tag again.
+        if not self.is_resumed:
+            self._release_file(self.paths)
 
     def on_exit(self) -> None:
         """Ask if the user wants to exit without saving."""
-        # if they click yes
+        if self.data is None:
+            self.destroy()
+            return
 
-        if messagebox.askyesno("Exit", "Are you sure you want to exit WITHOUT saving?"):
-            # check if this is the first time they are accessing it
-            if not self.matching_previously_began:
-                # then rename the file removing their initial and
-                # 'inProgress' tag
-                os.rename(
-                    self.filename_old,
-                    "_".join(self.filename_old.split("_")[0:-2]) + ".csv",
-                )
-
-            # close down the application
+        if messagebox.askyesno(
+            "Exit", "Are you sure you want to exit WITHOUT saving?", parent=self
+        ):
+            self._discard_session()
             self.destroy()
 
+    def _clear_session(self) -> None:
+        """Unload the current file and show the empty window again."""
+        self.paths = None
+        self.data = None
+        self.current_cluster = None
+        self.n_clusters = 0
+        self.current_rows = []
+        self.is_resumed = False
 
-def main() -> None:
+        self.selected_ids = ""
+        self.undecided_rows.clear()
+        self.tags_container = {}
+        self.comparison_values = {}
+        self.columns_to_compare = []
+        self.show_hide_diff = False
+
+        # Remove the "Matching Finished" label if it is showing.
+        try:
+            self.match_done.destroy()
+        except AttributeError:
+            pass
+
+        self.update_gui()
+
+
+def main(config_path: str | Path = "config_clusters.ini") -> None:
     """Run the cluster version of crow."""
+    config_path = Path(config_path)
     settings = configparser.ConfigParser()
-    settings.read("config_clusters.ini")
-    user = getpass.getuser()
-    intro = IntroWindow()
-    intro.mainloop()
+    found = settings.read(config_path)
 
-    if "inProgress" in intro.selected_file.split("/")[-1]:
-        # If it is the same user.
-        if user in intro.selected_file.split("/")[-1]:
-            # Do not rename the file.
-            renamed_file = intro.selected_file
-
-            # Create the filepath name for when the file is done.
-            filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-        else:
-            # Rename the file to contain the additional user.
-            renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0][0:-11]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
-            os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
-
-            # Create the filepath name for when the file is done.
-            filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-    # If a user is picking this file again and it is done.
-    elif "DONE" in intro.selected_file.split("/")[-1]:
-        # If it is the same user.
-        if user in intro.selected_file.split("/")[-1]:
-            # Do not change filepath done.
-            filepath_done = intro.selected_file
-
-            # Rename the file.
-            renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1][0:-9]}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
-            os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
-        else:
-            # If it is a different user, rename the file to include
-            # the additional user.
-            renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0][0:-5]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
-            os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
-
-            # Create the filepath done.
-            filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-    else:
-        # Resave this file with the user ID at the end so no one
-        # else selects it. Rename it with '_inProgress' and their
-        # entered initials.
-        renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
-        os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
-
-        # Create the filepath name for when the file is finished.
-        filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-
-    data = pd.read_csv(renamed_file, dtype=str, keep_default_na=False)
-
-    app = ClericalApp(data, filepath_done, renamed_file, settings)
+    app = ClericalApp(settings)
+    if not found:
+        # Show the error once the window exists, so it has a parent.
+        app.after_idle(
+            app.abort_startup,
+            f"Could not find the configuration file:\n{config_path.resolve()}",
+        )
     app.mainloop()
 
 
