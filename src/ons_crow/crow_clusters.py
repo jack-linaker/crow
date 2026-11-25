@@ -7,11 +7,9 @@ file.
 import configparser
 import getpass
 import os
-import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-import numpy as np
 import pandas as pd
 
 
@@ -995,75 +993,51 @@ if __name__ == "__main__":
     user = getpass.getuser()
     intro = IntroWindow()
     intro.mainloop()
-    try:
-        # Check if the user running it has matched records in this file
-        # before.
-        if "inProgress" in intro.selected_file.split("/")[-1]:
-            # If it is the same user.
-            if user in intro.selected_file.split("/")[-1]:
-                # Do not rename the file.
-                renamed_file = intro.selected_file
 
-                # Create the filepath name for when the file is done.
-                filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-            else:
-                # Rename the file to contain the additional user.
-                renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0][0:-11]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
-                os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
+    if "inProgress" in intro.selected_file.split("/")[-1]:
+        # If it is the same user.
+        if user in intro.selected_file.split("/")[-1]:
+            # Do not rename the file.
+            renamed_file = intro.selected_file
 
-                # Create the filepath name for when the file is done.
-                filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-        # If a user is picking this file again and it is done.
-        elif "DONE" in intro.selected_file.split("/")[-1]:
-            # If it is the same user.
-            if user in intro.selected_file.split("/")[-1]:
-                # Do not change filepath done.
-                filepath_done = intro.selected_file
-
-                # Rename the file.
-                renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1][0:-9]}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
-                os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
-            else:
-                # If it is a different user, rename the file to include
-                # the additional user.
-                renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0][0:-5]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
-                os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
-
-                # Create the filepath done.
-                filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
+            # Create the filepath name for when the file is done.
+            filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
         else:
-            # Resave this file with the user ID at the end so no one
-            # else selects it. Rename it with '_inProgress' and their
-            # entered initials.
-            renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
+            # Rename the file to contain the additional user.
+            renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0][0:-11]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
             os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
 
-            # Create the filepath name for when the file is finished.
+            # Create the filepath name for when the file is done.
             filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
-    except PermissionError:
-        messagebox.showwarning(
-            message="This clerical sample is open in another program. Please close this"
-            " and restart CROW."
-        )
+    # If a user is picking this file again and it is done.
+    elif "DONE" in intro.selected_file.split("/")[-1]:
+        # If it is the same user.
+        if user in intro.selected_file.split("/")[-1]:
+            # Do not change filepath done.
+            filepath_done = intro.selected_file
 
-    try:
-        # Read everything as strings so integer columns containing
-        # blanks (e.g. a year) are not turned into floats like "2019.0".
-        data = pd.read_csv(renamed_file, dtype=str, keep_default_na=False)
-    except (FileNotFoundError, NameError):
-        sys.exit(
-            "\n\nThis clerical sample is open in another program. Please close this and"
-            "restart CROW."
-        )
+            # Rename the file.
+            renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1][0:-9]}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
+            os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
+        else:
+            # If it is a different user, rename the file to include
+            # the additional user.
+            renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0][0:-5]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
+            os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
 
-    record_id = settings["record_id_col"]["record_id"]
-    data["duplicated_record"] = np.where(data[record_id].duplicated(), 1, 0)
-    duplicates = data[data["duplicated_record"] == 1][record_id].tolist()
-    if len(data) != len(data[record_id].unique()):
-        error_message = f"the record ID(s): {duplicates} is not unique!"
-        raise ValueError(error_message)
-    del (record_id, duplicates)
-    data = data.drop(columns="duplicated_record")
+            # Create the filepath done.
+            filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
+    else:
+        # Resave this file with the user ID at the end so no one
+        # else selects it. Rename it with '_inProgress' and their
+        # entered initials.
+        renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
+        os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
+
+        # Create the filepath name for when the file is finished.
+        filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
+
+    data = pd.read_csv(renamed_file, dtype=str, keep_default_na=False)
 
     app = ClericalApp(data, filepath_done, renamed_file, settings)
     app.mainloop()
