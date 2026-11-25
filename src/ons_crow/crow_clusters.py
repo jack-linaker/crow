@@ -213,6 +213,11 @@ class ClericalApp(tk.Tk):
         """Whether the config asks for a comment box."""
         return bool(int(self.settings["custom_settings"]["comment_box"]))
 
+    @property
+    def is_finished(self) -> bool:
+        """Whether a file is loaded and every cluster has been decided."""
+        return self.data is not None and self.current_cluster >= self.n_clusters
+
     def report_callback_exception(self, exc, val, tb) -> None:
         """Show unhandled errors in a dialog."""
         messagebox.showerror("Unexpected error", f"{exc.__name__}: {val}", parent=self)
@@ -294,14 +299,7 @@ class ClericalApp(tk.Tk):
                 )
                 return
 
-            if not self._start_session(data, paths):
-                self._release_file(paths)
-                messagebox.showinfo(
-                    "Matching completed",
-                    "Every record in this file already has a decision. Please select a "
-                    "different file.",
-                    parent=self,
-                )
+            self._start_session(data, paths)
         except PermissionError:
             self._release_file(paths)
             self._show_file_in_use()
@@ -309,13 +307,12 @@ class ClericalApp(tk.Tk):
             self._release_file(paths)
             raise
 
-    def _start_session(self, data: pd.DataFrame, paths: SessionPaths) -> bool:
+    def _start_session(self, data: pd.DataFrame, paths: SessionPaths) -> None:
         """Load a DataFrame into the app.
 
-        Returns
-        -------
-        ``False`` if every record already has a decision, in which case
-        nothing is loaded.
+        If every record already has a decision (for example a file that
+        was marked as done), the app starts in its finished state. The
+        user can press Back to revisit and change decisions.
         """
         is_resumed = "Match" in data.columns
         if not is_resumed:
@@ -326,17 +323,20 @@ class ClericalApp(tk.Tk):
         cluster_var = self.settings["cluster_id_number"]["cluster_id"]
         data["cluster_sequential_number"] = pd.factorize(data[cluster_var])[0]
 
-        # Start at the cluster of the first record without a match
-        # decision.
-        first_blank = first_blank_index(data, "Match")
-        if first_blank is None:
-            return False
-
         self.data = data
         self.paths = paths
         self.is_resumed = is_resumed
         self.n_clusters = data["cluster_sequential_number"].nunique()
-        self.current_cluster = int(data.loc[first_blank, "cluster_sequential_number"])
+
+        # Start at the cluster of the first record without a match
+        # decision, or past the last cluster if every record has one.
+        first_blank = first_blank_index(data, "Match")
+        if first_blank is None:
+            self.current_cluster = self.n_clusters
+        else:
+            self.current_cluster = int(
+                data.loc[first_blank, "cluster_sequential_number"]
+            )
         self.current_rows = self._rows_in_cluster(self.current_cluster)
 
         self.selected_ids = ""
@@ -346,7 +346,10 @@ class ClericalApp(tk.Tk):
         self.columns_to_compare = []
         self.show_hide_diff = False
         self.update_gui()
-        return True
+
+        # Shows the "finished" label and disables matching if there is
+        # nothing left to decide.
+        self.all_clusters_done()
 
     def _rows_in_cluster(self, cluster: int) -> list[int]:
         """Get the row labels of the records in a cluster."""
@@ -458,7 +461,8 @@ class ClericalApp(tk.Tk):
 
         # Current cluster counter.
         if has_data:
-            count_msg = f"Cluster: {self.current_cluster + 1} / {self.n_clusters}"
+            current = min(self.current_cluster + 1, self.n_clusters)
+            count_msg = f"Cluster: {current} / {self.n_clusters}"
         else:
             count_msg = "Cluster: - / -"
         self.counter_matches = ttk.Label(
@@ -593,6 +597,7 @@ class ClericalApp(tk.Tk):
         """Draw the button frame and widgets."""
         has_data = self.data is not None
         state = "normal" if has_data else "disabled"
+        decide_state = "normal" if has_data and not self.is_finished else "disabled"
 
         self.match_button = tk.Button(
             self.button_frame,
@@ -600,7 +605,7 @@ class ClericalApp(tk.Tk):
             font=f"Helvetica {self.text_size}",
             command=lambda: self.update_index(is_match=True),
             bg="DarkSeaGreen1",
-            state=state,
+            state=decide_state,
         )
         self.match_button.grid(row=0, column=0, columnspan=1, padx=15, pady=10)
         self.non_match_button = tk.Button(
@@ -609,7 +614,7 @@ class ClericalApp(tk.Tk):
             font=f"Helvetica {self.text_size}",
             command=lambda: self.update_index(is_match=False),
             bg="light salmon",
-            state=state,
+            state=decide_state,
         )
         self.non_match_button.grid(row=0, column=1, columnspan=1, padx=15, pady=10)
 
@@ -628,7 +633,7 @@ class ClericalApp(tk.Tk):
             font=f"Helvetica {self.text_size}",
             command=self.select_all_checkboxes,
             bg="LightBlue1",
-            state=state,
+            state=decide_state,
         )
         self.select_all_button.grid(row=0, column=3, padx=15, pady=10)
 
@@ -870,19 +875,23 @@ class ClericalApp(tk.Tk):
     def all_clusters_done(self) -> bool:
         """Check if all clusters have a match decision.
 
-        If so, disables the match buttons and tells the user to save.
+        If so, disables the match buttons and tells the user how to
+        save or change decisions.
 
         Returns
         -------
         bool
             ``True`` if there are no more clusters to display.
         """
-        if self.current_cluster > (self.n_clusters - 1):
+        if self.is_finished:
             self.match_button.configure(state="disabled")
             self.non_match_button.configure(state="disabled")
 
             self.match_done = ttk.Label(
-                self, text="Matching Finished. Press save and close.", foreground="red"
+                self,
+                text="Matching finished. Press Back to change decisions, or Save and "
+                "Close.",
+                foreground="red",
             )
             self.match_done.grid(row=1, column=0, columnspan=1)
 
@@ -1075,9 +1084,11 @@ class ClericalApp(tk.Tk):
 
     def _discard_session(self) -> None:
         """Give up on the current file without saving."""
-        # If this is the first session on this file, remove the user's
-        # name and the in-progress tag again.
-        if not self.is_resumed:
+        # A new file, or one that was already DONE, goes back to its
+        # original name because nothing on disk has changed. Only a file
+        # that was already in progress keeps its in-progress name.
+        was_done = self.paths.original.stem.endswith(DONE_SUFFIX)
+        if not self.is_resumed or was_done:
             self._release_file(self.paths)
 
     def on_exit(self) -> None:
