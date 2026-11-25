@@ -228,7 +228,7 @@ class ClericalApp(tk.Tk):
 
         # ---------------------
 
-        self.draw_recordframe()
+        self.draw_record_frame()
         self.draw_button_frame()
         self.draw_tool_frame()
 
@@ -399,7 +399,7 @@ class ClericalApp(tk.Tk):
             # Close down the application.
             self.destroy()
 
-    def draw_recordframe(self) -> None:
+    def draw_record_frame(self) -> None:
         """Draw the record frame and widgets."""
         num_match_cols = 0
         # Create column header labels and place all them on row 1,
@@ -533,7 +533,7 @@ class ClericalApp(tk.Tk):
             widget.destroy()
 
         # redraw everything in record_frame
-        self.draw_recordframe()
+        self.draw_record_frame()
         self.draw_button_frame()
         self.draw_tool_frame()
 
