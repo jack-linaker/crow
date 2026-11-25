@@ -987,7 +987,8 @@ class ClericalApp(tk.Tk):
             self.destroy()
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Run the cluster version of crow."""
     settings = configparser.ConfigParser()
     settings.read("config_clusters.ini")
     user = getpass.getuser()
@@ -1041,3 +1042,7 @@ if __name__ == "__main__":
 
     app = ClericalApp(data, filepath_done, renamed_file, settings)
     app.mainloop()
+
+
+if __name__ == "__main__":
+    main()
