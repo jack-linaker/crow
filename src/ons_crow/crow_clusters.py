@@ -108,6 +108,7 @@ class ClericalApp(tk.Tk):
         # decision.
         self.selected_ids = ""
         self.undecided_rows: list[int] = []
+        self.match_done: ttk.Label | None = None
 
         # Set the window title.
         self.title("Clerical Matching")
@@ -347,10 +348,6 @@ class ClericalApp(tk.Tk):
         self.show_hide_diff = False
         self.update_gui()
 
-        # Shows the "finished" label and disables matching if there is
-        # nothing left to decide.
-        self.all_clusters_done()
-
     def _rows_in_cluster(self, cluster: int) -> list[int]:
         """Get the row labels of the records in a cluster."""
         return self.data.index[
@@ -382,7 +379,12 @@ class ClericalApp(tk.Tk):
     def draw_tool_frame(self) -> None:
         """Draw the tool frame and widgets."""
         has_data = self.data is not None
-        state = "normal" if has_data else "disabled"
+
+        # Once matching is finished only Open file, Back, and Save and
+        # Close stay usable.
+        review_state = "normal" if has_data and not self.is_finished else "disabled"
+        text_state = "disabled" if self.is_finished else "normal"
+        save_state = "normal" if has_data else "disabled"
 
         # Configure the grid so the record counter can move to the right
         # of the tool frame.
@@ -412,13 +414,19 @@ class ClericalApp(tk.Tk):
             indicatoron=False,
             selectcolor="white",
             text="show/hide differences",
+            height=1,
             font=f"Helvetica {self.text_size}",
             command=lambda: self.show_hide_differences(
                 highlight_on=self.show_hide_diff
             ),
-            state=state,
+            state=review_state,
         )
         self.highlighter_button.grid(row=0, column=2, padx=5, pady=5)
+
+        # This button is rebuilt on every redraw, so make it look
+        # pressed again if differences are currently being shown.
+        if self.show_hide_diff:
+            self.highlighter_button.select()
 
         self.text_smaller_button = tk.Button(
             self.tool_frame,
@@ -427,6 +435,7 @@ class ClericalApp(tk.Tk):
             height=1,
             width=3,
             command=lambda: self.change_text_size(0),
+            state=text_state,
         )
         self.text_smaller_button.grid(row=0, column=4, sticky="e", pady=5)
 
@@ -437,6 +446,7 @@ class ClericalApp(tk.Tk):
             height=1,
             width=3,
             command=lambda: self.change_text_size(1),
+            state=text_state,
         )
         self.text_bigger_button.grid(row=0, column=5, sticky="w", pady=5, padx=2)
 
@@ -447,6 +457,7 @@ class ClericalApp(tk.Tk):
             height=1,
             width=3,
             command=self.make_text_bold,
+            state=text_state,
         )
         self.bold_button.grid(row=0, column=6, sticky="w", pady=5)
 
@@ -455,7 +466,7 @@ class ClericalApp(tk.Tk):
             text="Save and Close",
             font=f"Helvetica {self.text_size}",
             command=self.save_and_close,
-            state=state,
+            state=save_state,
         )
         self.save_button.grid(row=0, column=8, sticky="e", padx=5, pady=5)
 
@@ -662,7 +673,7 @@ class ClericalApp(tk.Tk):
                 row=info_button["row"] + 1, column=0, columnspan=1, sticky="e"
             )
 
-            self.comment_entry = ttk.Combobox(self.button_frame)
+            self.comment_entry = ttk.Combobox(self.button_frame, state=decide_state)
             self.comment_entry.grid(
                 row=info_button["row"] + 1,
                 column=1,
@@ -688,6 +699,7 @@ class ClericalApp(tk.Tk):
         self.draw_tool_frame()
         self.draw_record_frame()
         self.draw_button_frame()
+        self._update_finished_label()
 
         if self.data is not None:
             # Clear comment box entry.
@@ -703,7 +715,9 @@ class ClericalApp(tk.Tk):
         self.tags_container = {}
         self.comparison_values = {}
 
-        if self.show_hide_diff:
+        # Re-apply the highlighting to the new records if it is switched
+        # on. There is nothing to highlight once matching is finished.
+        if self.show_hide_diff and self.current_rows:
             self.show_hide_differences(highlight_on=False)
 
     def make_text_bold(self) -> None:
@@ -864,29 +878,20 @@ class ClericalApp(tk.Tk):
             return
 
         # Otherwise no more matches can be made in this cluster, so move
-        # to the next one.
+        # to the next one. If that was the last cluster, the redraw also
+        # puts everything in its finished state.
         self.current_cluster += 1
         self.current_rows = self._rows_in_cluster(self.current_cluster)
         self.tags_container = {}
+        self.update_gui()
 
-        if not self.all_clusters_done():
-            self.update_gui()
+    def _update_finished_label(self) -> None:
+        """Show the finished message only while there is nothing left to decide."""
+        if self.match_done is not None:
+            self.match_done.destroy()
+            self.match_done = None
 
-    def all_clusters_done(self) -> bool:
-        """Check if all clusters have a match decision.
-
-        If so, disables the match buttons and tells the user how to
-        save or change decisions.
-
-        Returns
-        -------
-        bool
-            ``True`` if there are no more clusters to display.
-        """
         if self.is_finished:
-            self.match_button.configure(state="disabled")
-            self.non_match_button.configure(state="disabled")
-
             self.match_done = ttk.Label(
                 self,
                 text="Matching finished. Press Back to change decisions, or Save and "
@@ -894,9 +899,6 @@ class ClericalApp(tk.Tk):
                 foreground="red",
             )
             self.match_done.grid(row=1, column=0, columnspan=1)
-
-            return True
-        return False
 
     def go_back(self) -> None:
         """Go back to the previous cluster."""
@@ -917,17 +919,9 @@ class ClericalApp(tk.Tk):
         # Clear list of not matched yet.
         self.undecided_rows.clear()
 
+        # Redrawing also re-enables the match buttons and removes the
+        # finished message when stepping back out of the finished state.
         self.update_gui()
-
-        self.match_button.config(state="normal")
-        self.non_match_button.config(state="normal")
-
-        # Handling when user presses back button on the first cluster in
-        # the data.
-        try:
-            self.match_done.destroy()
-        except AttributeError:
-            pass
 
     def select_all_checkboxes(self) -> None:
         """Tick every enabled row checkbox for the current cluster.
@@ -1118,12 +1112,6 @@ class ClericalApp(tk.Tk):
         self.comparison_values = {}
         self.columns_to_compare = []
         self.show_hide_diff = False
-
-        # Remove the "Matching Finished" label if it is showing.
-        try:
-            self.match_done.destroy()
-        except AttributeError:
-            pass
 
         self.update_gui()
 
