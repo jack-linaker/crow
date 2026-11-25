@@ -8,9 +8,59 @@ import configparser
 import getpass
 import os
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from typing import NamedTuple
 
 import pandas as pd
+
+IN_PROGRESS_SUFFIX = "_IN_PROGRESS"
+DONE_SUFFIX = "_DONE"
+
+
+class SessionPaths(NamedTuple):
+    """The three files involved in one matching session."""
+
+    original: Path
+    working: Path
+    completed: Path
+
+
+def resolve_session_paths(chosen_path: str | Path, username: str) -> SessionPaths:
+    """Work out the working and completed paths for a chosen file.
+
+    No files are touched.
+
+    Parameters
+    ----------
+    chosen_path
+        The path to the CSV chosen by the user.
+    username
+        The username of the person running the app.
+
+    Returns
+    -------
+    The original, working, and completed paths for the session.
+    """
+    original = Path(chosen_path)
+    stem = original.stem
+
+    for suffix in (IN_PROGRESS_SUFFIX, DONE_SUFFIX):
+        if stem.endswith(suffix):
+            # Resuming a previous session; add this user if it isn't
+            # theirs.
+            base_name = stem.removesuffix(suffix)
+            if username not in base_name:
+                base_name += f"_{username}"
+            break
+    else:
+        base_name = f"{stem}_{username}"
+
+    return SessionPaths(
+        original=original,
+        working=original.with_name(f"{base_name}{IN_PROGRESS_SUFFIX}{original.suffix}"),
+        completed=original.with_name(f"{base_name}{DONE_SUFFIX}{original.suffix}"),
+    )
 
 
 def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
