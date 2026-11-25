@@ -47,11 +47,11 @@ class IntroWindow(tk.Tk):
         self.eval("tk::PlaceWindow . center")
 
         self.content = ttk.Frame(self)
-        self.frame = ttk.Frame(
+        self.intro_frame = ttk.Frame(
             self.content, borderwidth=5, relief="ridge", width=500, height=300
         )
         self.content.grid(column=0, row=0)
-        self.frame.grid(column=0, row=0, columnspan=5, rowspan=5)
+        self.intro_frame.grid(column=0, row=0, columnspan=5, rowspan=5)
 
         self.intro_text = ttk.Label(
             self.content,
