@@ -68,7 +68,9 @@ class IntroWindow(tk.Tk):
 
     def select_file(self) -> None:
         """Open a file select window and close the IntroWindow."""
-        self.fileselect = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")])
+        self.selected_file = filedialog.askopenfilename(
+            filetypes=[("CSV files", "*.csv")]
+        )
         self.destroy()
 
 
@@ -1000,36 +1002,36 @@ if __name__ == "__main__":
     try:
         # Check if the user running it has matched records in this file
         # before.
-        if "inProgress" in intro.fileselect.split("/")[-1]:
+        if "inProgress" in intro.selected_file.split("/")[-1]:
             # If it is the same user.
-            if user in intro.fileselect.split("/")[-1]:
+            if user in intro.selected_file.split("/")[-1]:
                 # Do not rename the file.
-                renamed_file = intro.fileselect
+                renamed_file = intro.selected_file
 
                 # Create the filepath name for when the file is done.
                 filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
             else:
                 # Rename the file to contain the additional user.
-                renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0][0:-11]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
-                os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
+                renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0][0:-11]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
+                os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
 
                 # Create the filepath name for when the file is done.
                 filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
         # If a user is picking this file again and it is done.
-        elif "DONE" in intro.fileselect.split("/")[-1]:
+        elif "DONE" in intro.selected_file.split("/")[-1]:
             # If it is the same user.
-            if user in intro.fileselect.split("/")[-1]:
+            if user in intro.selected_file.split("/")[-1]:
                 # Do not change filepath done.
-                filepath_done = intro.fileselect
+                filepath_done = intro.selected_file
 
                 # Rename the file.
-                renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1][0:-9]}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
-                os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
+                renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1][0:-9]}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
+                os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
             else:
                 # If it is a different user, rename the file to include
                 # the additional user.
-                renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0][0:-5]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
-                os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
+                renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0][0:-5]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
+                os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
 
                 # Create the filepath done.
                 filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
@@ -1037,8 +1039,8 @@ if __name__ == "__main__":
             # Resave this file with the user ID at the end so no one
             # else selects it. Rename it with '_inProgress' and their
             # entered initials.
-            renamed_file = f"{'/'.join(intro.fileselect.split('/')[:-1])}/{intro.fileselect.split('/')[-1].split('.')[0]}_{user}_inProgress.{intro.fileselect.split('/')[-1].split('.')[-1]}"
-            os.rename(rf"{intro.fileselect}", rf"{renamed_file}")
+            renamed_file = f"{'/'.join(intro.selected_file.split('/')[:-1])}/{intro.selected_file.split('/')[-1].split('.')[0]}_{user}_inProgress.{intro.selected_file.split('/')[-1].split('.')[-1]}"
+            os.rename(rf"{intro.selected_file}", rf"{renamed_file}")
 
             # Create the filepath name for when the file is finished.
             filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
