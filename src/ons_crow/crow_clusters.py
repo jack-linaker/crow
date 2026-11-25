@@ -769,27 +769,17 @@ class ClericalApp(tk.Tk):
     def save_and_close(self) -> None:
         """Save the DataFrame and close the GUI."""
         try:
-            # Check whether matching has now finished (i.e. they have
-            # completed all records)
             if self.cluster_index == (self.num_clusters):
-                # if matching is now complete rename the file
                 os.rename(self.filename_old, self.filename_done)
                 self.data.to_csv(self.filename_done, index=False)
             else:
-                # If not it yet finished save it using the old file name
                 self.data.to_csv(self.filename_old, index=False)
 
-            # close down the app
             self.destroy()
         except PermissionError:
             messagebox.showwarning(
                 message="This clerical sample is already open in another program. "
                 "Please close that program."
-            )
-
-            print(
-                "\nThis clerical sample is already open in another program. Please "
-                "close that program."
             )
 
     def show_hide_differences(self, toggle) -> None:
