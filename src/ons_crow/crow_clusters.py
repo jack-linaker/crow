@@ -1004,7 +1004,7 @@ class ClericalApp(tk.Tk):
 
 if __name__ == "__main__":
     settings = configparser.ConfigParser()
-    _ = settings.read("config_clusters.ini")
+    settings.read("config_clusters.ini")
     user = getpass.getuser()
     intro = IntroWindow()
     intro.mainloop()
@@ -1054,7 +1054,7 @@ if __name__ == "__main__":
             # Create the filepath name for when the file is finished.
             filepath_done = f"{'/'.join(renamed_file.split('/')[:-1])}/{renamed_file.split('/')[-1][0:-15]}_DONE.{renamed_file.split('/')[-1].split('.')[-1]}"
     except PermissionError:
-        _ = messagebox.showwarning(
+        messagebox.showwarning(
             message="This clerical sample is open in another program. Please close this"
             " and restart CROW."
         )
