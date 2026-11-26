@@ -425,7 +425,7 @@ class ClericalApp(tk.Tk):
             ),
             state=review_state,
         )
-        self.highlighter_button.grid(row=0, column=0, padx=5, pady=5)
+        self.highlighter_button.grid(row=0, column=0, padx=5, pady=5, sticky="ns")
         # This button is rebuilt on every redraw, so make it look
         # pressed again if differences are currently being shown.
         if self.show_hide_diff:
