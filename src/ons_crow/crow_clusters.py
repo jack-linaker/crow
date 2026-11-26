@@ -16,6 +16,7 @@ import pandas as pd
 
 IN_PROGRESS_SUFFIX = "_IN_PROGRESS"
 DONE_SUFFIX = "_DONE"
+DEFAULT_FONT_SIZE = 10
 
 
 class SessionPaths(NamedTuple):
@@ -79,7 +80,7 @@ class ClericalApp(tk.Tk):
         # State that only exists once a file has been loaded.
         self.paths: SessionPaths | None = None
         self.data: pd.DataFrame | None = None
-        self.current_cluster: int | None = None
+        self.current_cluster = 0
         self.n_clusters = 0
         self.current_rows: list[int] = []
         self.is_resumed = False
@@ -184,7 +185,7 @@ class ClericalApp(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.on_exit)
 
         # Create the text size component.
-        self.text_size = 10
+        self.text_size = DEFAULT_FONT_SIZE
         self.text_bold_boolean = 0
         self.text_bold = ""
         self.style = ttk.Style()
@@ -227,9 +228,7 @@ class ClericalApp(tk.Tk):
     @property
     def is_finished(self) -> bool:
         """Whether a file is loaded and every cluster has been decided."""
-        return (
-            self.current_cluster is not None and self.current_cluster >= self.n_clusters
-        )
+        return self.data is not None and self.current_cluster >= self.n_clusters
 
     @override
     def report_callback_exception(
@@ -439,7 +438,7 @@ class ClericalApp(tk.Tk):
             text="A-",
             height=1,
             width=3,
-            command=lambda: self.change_text_size(0),
+            command=lambda: self.change_font_size(-1),
             state=text_state,
         )
         self.text_smaller_button.grid(
@@ -451,7 +450,7 @@ class ClericalApp(tk.Tk):
             text="A+",
             height=1,
             width=3,
-            command=lambda: self.change_text_size(1),
+            command=lambda: self.change_font_size(1),
             state=text_state,
         )
         self.text_bigger_button.grid(row=0, column=3, padx=2, pady=5, sticky="ns")
@@ -515,10 +514,8 @@ class ClericalApp(tk.Tk):
             )
             num_match_cols += 1
 
-        if self.text_size != 10:
-            text_size_multiplier = 1 + ((self.text_size - 10) / 10)
-        else:
-            text_size_multiplier = 1
+        text_size_multiplier = self.text_size / DEFAULT_FONT_SIZE
+
         style = ttk.Style()
         style.configure("grey.TSeparator", background="Wheat4")
         header_separator = ttk.Separator(
@@ -635,7 +632,7 @@ class ClericalApp(tk.Tk):
         )
         self.select_all_button.grid(row=0, column=3, padx=15, pady=10)
 
-        if not has_data:
+        if self.data is None:
             return
 
         # Disable back button if no previous clusters exist.
@@ -719,46 +716,39 @@ class ClericalApp(tk.Tk):
             self.text_bold = ""
         self.update_gui()
 
-    def change_text_size(self, size_change) -> None:
-        """Change the size of the text.
+    def change_font_size(self, delta: int) -> None:
+        """Change the font size and redraw.
 
         Parameters
         ----------
-        size_change : int - boolean
-            By how much should the text size change?
+        delta
+            The number of points to add to the text size. Use a negative
+            number to make the text smaller.
         """
-        # Depending on the argument passed - increase/decrease text
-        # size/geometry parameters.
-        if size_change:
-            self.text_size += 1
-        else:
-            self.text_size -= 1
+        self.text_size += delta
         self.update_gui()
 
     def get_matches(self) -> None:
-        """Create a string of the record IDs ticked in the current cluster."""
-        ticked_rows = []
+        """Append the IDs of the ticked records to ``selected_ids``."""
+        record_ids = self.loaded_data[self.record_id_col]
+        for check_var, row_label in zip(
+            self.row_check_vars, self.current_rows, strict=True
+        ):
+            if check_var.get():
+                self.selected_ids += f"{record_ids[row_label]},"
 
-        for v, row_label in enumerate(self.current_rows):
-            if self.row_check_vars[v].get():
-                ticked_rows.append(row_label)
+    def current_num_cluster_decisions(self) -> int:
+        """Count the records in the current cluster with a decision.
 
-        # Create a comma-separated string of the selected record IDs.
-        for row_label in ticked_rows:
-            self.selected_ids += str(self.data[self.record_id_col][row_label]) + ","
-
-    def current_num_cluster_decisions(self):
-        """Get the number of matches in the current cluster.
+        A record has a decision once its ``Match`` value is not empty,
+        whether it was matched or marked as having no match.
 
         Returns
         -------
-        int
-            The number of records in the currently selected cluster that
-            have been marked as a match.
+        The number of records in the current cluster with a decision.
         """
-        # Counting records as a match if there is something in their
-        # corresponding match column.
-        return sum(self.data.loc[i, "Match"] != "" for i in self.current_rows)
+        match_values = self.loaded_data["Match"].loc[self.current_rows]
+        return len(match_values[match_values != ""])
 
     def update_df(self, *, is_match: bool) -> None:
         """Update the DataFrame with the matching outcome.
@@ -1036,7 +1026,7 @@ class ClericalApp(tk.Tk):
         """Unload the current file and show the empty window again."""
         self.paths = None
         self.data = None
-        self.current_cluster = None
+        self.current_cluster = 0
         self.n_clusters = 0
         self.current_rows = []
         self.is_resumed = False
