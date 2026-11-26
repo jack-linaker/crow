@@ -519,8 +519,8 @@ class ClericalApp(tk.Tk):
             num_match_cols += 1
 
         # Iterate over column info and order.
-        for n, columnfile_title in enumerate(
-            self.settings.options("columnfile_info_and_order")
+        for n, column_file_title in enumerate(
+            self.settings.options("column_file_info_and_order")
         ):
             row_num = 3
             sep_row = 4
@@ -548,7 +548,7 @@ class ClericalApp(tk.Tk):
 
             for v, row_label in enumerate(self.current_rows):
                 col_header = (
-                    self.settings["columnfile_info_and_order"][columnfile_title]
+                    self.settings["column_file_info_and_order"][column_file_title]
                     .replace(" ", "")
                     .split(",")
                 )
