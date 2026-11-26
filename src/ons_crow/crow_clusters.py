@@ -366,11 +366,18 @@ class ClericalApp(tk.Tk):
         self.show_hide_diff = False
         self.update_gui()
 
+    @property
+    def loaded_data(self) -> pd.DataFrame:
+        """The loaded data. Only valid while a file is open."""
+        if self.data is None:
+            msg = "No file is loaded."
+            raise RuntimeError(msg)
+        return self.data
+
     def _rows_in_cluster(self, cluster: int) -> list[int]:
         """Get the row labels of the records in a cluster."""
-        return self.data.index[
-            self.data["cluster_sequential_number"] == cluster
-        ].to_list()
+        data = self.loaded_data
+        return data.index[data["cluster_sequential_number"] == cluster].to_list()
 
     @staticmethod
     def _release_file(paths: SessionPaths) -> None:
