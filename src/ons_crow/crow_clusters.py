@@ -418,23 +418,22 @@ class ClericalApp(tk.Tk):
             indicatoron=False,
             selectcolor="white",
             text="show/hide differences",
-            height=1,
             font=f"Helvetica {self.text_size}",
             command=lambda: self.show_hide_differences(
                 highlight_on=self.show_hide_diff
             ),
+            height=1,
             state=review_state,
+            width=25,
         )
-        self.highlighter_button.grid(row=0, column=0, padx=5, pady=5, sticky="ns")
+        self.highlighter_button.grid(row=0, column=0, padx=10, pady=5, sticky="ns")
         # This button is rebuilt on every redraw, so make it look
         # pressed again if differences are currently being shown.
         if self.show_hide_diff:
             self.highlighter_button.select()
 
         self.separator_tf_1 = ttk.Separator(self.tool_frame, orient="vertical")
-        self.separator_tf_1.grid(
-            row=0, column=1, rowspan=1, sticky="ns", padx=10, pady=5
-        )
+        self.separator_tf_1.grid(row=0, column=1, rowspan=1, pady=5, sticky="ns")
 
         self.text_smaller_button = tk.Button(
             self.tool_frame,
@@ -445,7 +444,7 @@ class ClericalApp(tk.Tk):
             command=lambda: self.change_text_size(0),
             state=text_state,
         )
-        self.text_smaller_button.grid(row=0, column=2, pady=5)
+        self.text_smaller_button.grid(row=0, column=2, padx=(10, 0), pady=5)
 
         self.text_bigger_button = tk.Button(
             self.tool_frame,
