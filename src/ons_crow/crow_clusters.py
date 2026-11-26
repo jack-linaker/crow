@@ -394,7 +394,7 @@ class ClericalApp(tk.Tk):
             parent=self,
         )
 
-    def _on_record_frame_configure(self, event: tk.Event) -> None:
+    def _on_record_frame_configure(self, _event: tk.Event) -> None:
         """Ensure scrollregion is as tall as the canvas."""
         x1, y1, x2, y2 = self.canvas.bbox("all")
         canvas_height = self.canvas.winfo_height()
