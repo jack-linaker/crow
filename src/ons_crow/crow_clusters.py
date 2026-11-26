@@ -105,7 +105,7 @@ class ClericalApp(tk.Tk):
         self.n_clusters = 0
         self.current_rows: list[int] = []
         self.is_resumed = False
-        self.saved_path = None
+        self.saved_path: Path | None = None
 
         # Records ticked in the current cluster, as a comma-joined
         # string of record IDs, and rows in the cluster not yet given a
@@ -139,8 +139,8 @@ class ClericalApp(tk.Tk):
             command=self.on_exit,
             accelerator="Alt+F4",
         )
-        self.bind("<Control-o>", lambda event: self.open_file() or "break")
-        self.bind("<Control-s>", lambda event: self.save() or "break")
+        self.bind("<Control-o>", lambda _event: self.open_file() or "break")
+        self.bind("<Control-s>", lambda _event: self.save() or "break")
 
         # Set the window size to 90% of screen width and 50% of screen
         # height.
