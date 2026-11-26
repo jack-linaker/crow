@@ -224,10 +224,6 @@ class ClericalApp(tk.Tk):
         # A list of all the columns that need comparing.
         self.columns_to_compare = []
 
-        # Create empty lists of labels.
-        self.non_iterated_labels = []
-        self.iterated_labels = []
-
         self.draw_tool_frame()
         self.draw_record_frame()
         self.draw_button_frame()
@@ -505,17 +501,14 @@ class ClericalApp(tk.Tk):
                 .split(",")
             )
 
-            exec(
-                f'self.{column_title} = ttk.Label(self.record_frame, text="{col_header[0]}", font=f"Helvetica {self.text_size} bold")'
+            header_label = ttk.Label(
+                self.record_frame,
+                text=col_header[0],
+                font=f"Helvetica {self.text_size} bold",
             )
-
-            exec(
-                f'self.{column_title}.grid(row=1, column=n + 1, columnspan=1, sticky="w", padx=10, pady=3)'
+            header_label.grid(
+                row=1, column=n + 1, columnspan=1, sticky="w", padx=10, pady=3
             )
-
-            # Add the executed self.labels for the column headers to the
-            # non_iterated_labels list.
-            self.non_iterated_labels.append(column_title)
             num_match_cols += 1
 
         # Iterate over column info and order.
