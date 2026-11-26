@@ -9,7 +9,8 @@ import getpass
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import NamedTuple
+from types import TracebackType
+from typing import NamedTuple, override
 
 import pandas as pd
 
@@ -249,11 +250,22 @@ class ClericalApp(tk.Tk):
     @property
     def is_finished(self) -> bool:
         """Whether a file is loaded and every cluster has been decided."""
-        return self.data is not None and self.current_cluster >= self.n_clusters
+        return (
+            self.current_cluster is not None and self.current_cluster >= self.n_clusters
+        )
 
-    def report_callback_exception(self, exc, val, tb) -> None:
+    @override
+    def report_callback_exception(
+        self,
+        exc_type: type[BaseException],
+        exc_value: BaseException,
+        _exc_tb: TracebackType | None,
+        /,
+    ) -> object:
         """Show unhandled errors in a dialog."""
-        messagebox.showerror("Unexpected error", f"{exc.__name__}: {val}", parent=self)
+        messagebox.showerror(
+            "Unexpected error", f"{exc_type.__name__}: {exc_value}", parent=self
+        )
 
     def abort_startup(self, message: str) -> None:
         """Show a start-up error over the main window, then close."""
@@ -317,15 +329,14 @@ class ClericalApp(tk.Tk):
 
         try:
             data = pd.read_csv(paths.working, dtype=str, keep_default_na=False)
-            is_duplicate = data[self.record_id_col].duplicated()
+            record_ids = data[self.record_id_col]
+            duplicated_ids = record_ids[record_ids.duplicated()]
 
-            if is_duplicate.any():
+            if not duplicated_ids.empty:
                 self._release_file(paths)
                 messagebox.showerror(
                     "Duplicate record IDs",
-                    "The record ID(s) "
-                    f"{data.loc[is_duplicate, self.record_id_col].tolist()} are not "
-                    "unique.",
+                    f"The record ID(s) {duplicated_ids.to_list()} are not unique.",
                     parent=self,
                 )
 
@@ -353,23 +364,22 @@ class ClericalApp(tk.Tk):
         # Create a sequential cluster ID number from the cluster ID
         # variable.
         cluster_var = self.settings["cluster_id_number"]["cluster_id"]
-        data["cluster_sequential_number"] = pd.factorize(data[cluster_var])[0]
+        cluster_codes, unique_clusters = pd.factorize(data[cluster_var])
+        data["cluster_sequential_number"] = cluster_codes
         self.data = data
         self.paths = paths
         self.is_resumed = is_resumed
         self.saved_path = None
-        self.n_clusters = data["cluster_sequential_number"].nunique()
+        self.n_clusters = len(unique_clusters)
 
         # Start at the cluster of the first record without a match
         # decision, or past the last cluster if every record has one.
-        first_blank = first_blank_index(data, "Match")
-
-        if first_blank is None:
-            self.current_cluster = self.n_clusters
+        is_blank = (data["Match"] == "").to_numpy()
+        if is_blank.any():
+            self.current_cluster = int(cluster_codes[is_blank.argmax()])
         else:
-            self.current_cluster = int(
-                data.loc[first_blank, "cluster_sequential_number"]
-            )
+            self.current_cluster = self.n_clusters
+
         self.current_rows = self._rows_in_cluster(self.current_cluster)
         self.selected_ids = ""
         self.undecided_rows.clear()
