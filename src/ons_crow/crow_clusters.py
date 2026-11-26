@@ -153,7 +153,7 @@ class ClericalApp(tk.Tk):
         self.grid_rowconfigure(1, weight=1)
 
         # Create the tool frame.
-        self.tool_frame = ttk.LabelFrame(self, text="Tools:")
+        self.tool_frame = ttk.LabelFrame(self, text="Tools")
         self.tool_frame.grid(
             row=0, column=0, columnspan=1, sticky="ew", padx=10, pady=10
         )
@@ -424,7 +424,7 @@ class ClericalApp(tk.Tk):
             ),
             height=1,
             state=review_state,
-            width=25,
+            width=20,
         )
         self.highlighter_button.grid(row=0, column=0, padx=10, pady=5, sticky="ns")
         # This button is rebuilt on every redraw, so make it look
@@ -444,7 +444,9 @@ class ClericalApp(tk.Tk):
             command=lambda: self.change_text_size(0),
             state=text_state,
         )
-        self.text_smaller_button.grid(row=0, column=2, padx=(10, 0), pady=5)
+        self.text_smaller_button.grid(
+            row=0, column=2, padx=(10, 0), pady=5, sticky="ns"
+        )
 
         self.text_bigger_button = tk.Button(
             self.tool_frame,
@@ -455,7 +457,7 @@ class ClericalApp(tk.Tk):
             command=lambda: self.change_text_size(1),
             state=text_state,
         )
-        self.text_bigger_button.grid(row=0, column=3, padx=2, pady=5)
+        self.text_bigger_button.grid(row=0, column=3, padx=2, pady=5, sticky="ns")
 
         self.bold_button = tk.Button(
             self.tool_frame,
@@ -466,7 +468,7 @@ class ClericalApp(tk.Tk):
             command=self.make_text_bold,
             state=text_state,
         )
-        self.bold_button.grid(row=0, column=4, pady=5)
+        self.bold_button.grid(row=0, column=4, pady=5, sticky="ns")
 
         # Current cluster counter.
         if has_data:
