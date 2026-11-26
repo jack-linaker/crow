@@ -224,6 +224,13 @@ class ClericalApp(tk.Tk):
         # A list of all the columns that need comparing.
         self.columns_to_compare = []
 
+        # The widgets for the records currently on screen, rebuilt on
+        # every redraw. record_cells[v] maps a column name to the Text
+        # widget for the v-th record in the cluster.
+        self.record_cells: list[dict[str, tk.Text]] = []
+        self.row_check_vars: list[tk.IntVar] = []
+        self.row_checkbuttons: list[tk.Checkbutton] = []
+
         self.draw_tool_frame()
         self.draw_record_frame()
         self.draw_button_frame()
@@ -479,6 +486,12 @@ class ClericalApp(tk.Tk):
 
     def draw_record_frame(self) -> None:
         """Draw the record frame and widgets."""
+        # The widgets from the previous draw have been destroyed, so
+        # forget them.
+        self.record_cells = [{} for _ in self.current_rows]
+        self.row_check_vars = []
+        self.row_checkbuttons = []
+
         if self.data is None:
             ttk.Label(
                 self.record_frame,
