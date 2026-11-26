@@ -64,29 +64,6 @@ def resolve_session_paths(chosen_path: str | Path, username: str) -> SessionPath
     )
 
 
-def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
-    """Find the index of the first row where a column is blank.
-
-    Parameters
-    ----------
-    df
-        The data to search. Blank values must be empty strings.
-    column
-        The name of the column to check for blank values.
-
-    Returns
-    -------
-    The index of the first row whose specified column is blank, or
-    ``None`` if no row is blank.
-    """
-    blanks: list[int] = df.index[df[column] == ""].tolist()
-
-    if len(blanks) == 0:
-        return None
-
-    return blanks[0]
-
-
 class ClericalApp(tk.Tk):
     """A window and allows users to clerically review records.
 
