@@ -86,8 +86,8 @@ def first_blank_index(df: pd.DataFrame, column: str) -> int | None:
 class ClericalApp(tk.Tk):
     """A window and allows users to clerically review records.
 
-    The app starts with no file loaded. A file is chosen with the "Open
-    file" button, which calls :meth:`open_file`.
+    The app starts with no file loaded. A file is chosen from the File
+    menu, which calls :meth:`open_file`.
     """
 
     def __init__(self, settings: configparser.ConfigParser) -> None:
@@ -102,6 +102,7 @@ class ClericalApp(tk.Tk):
         self.n_clusters = 0
         self.current_rows: list[int] = []
         self.is_resumed = False
+        self.saved_path = None
 
         # Records ticked in the current cluster, as a comma-joined
         # string of record IDs, and rows in the cluster not yet given a
@@ -111,7 +112,34 @@ class ClericalApp(tk.Tk):
         self.match_done: ttk.Label | None = None
 
         # Set the window title.
-        self.title("Clerical Matching")
+        self.title("Crow")
+
+        # Create the menu bar.
+        self.menu_bar = tk.Menu(self)
+        self.config(menu=self.menu_bar)
+
+        self.file_menu = tk.Menu(self.menu_bar, tearoff=False)
+        self.menu_bar.add_cascade(label="File", menu=self.file_menu)
+        self.file_menu.add_command(
+            label="Open",
+            command=self.open_file,
+            accelerator="Ctrl+O",
+        )
+        self.file_menu.add_command(
+            label="Save",
+            command=self.save,
+            accelerator="Ctrl+S",
+            state="disabled",
+        )
+        self.file_menu.add_separator()
+        self.file_menu.add_command(
+            label="Quit",
+            command=self.on_exit,
+            accelerator="Alt+F4",
+        )
+
+        self.bind("<Control-o>", lambda event: self.open_file() or "break")
+        self.bind("<Control-s>", lambda event: self.save() or "break")
 
         # Set the window size to 90% of screen width and 50% of screen
         # height.
@@ -253,11 +281,7 @@ class ClericalApp(tk.Tk):
         """
         should_save = messagebox.askyesnocancel(
             "Save current file?",
-            "Do you want to save your progress on the current file before opening "
-            "another?\n\n"
-            "Yes: save and continue\n"
-            "No: continue without saving\n"
-            "Cancel: stay on the current file",
+            "Do you want to save your progress before closing this session?",
             parent=self,
         )
         if should_save is None:
@@ -327,6 +351,7 @@ class ClericalApp(tk.Tk):
         self.data = data
         self.paths = paths
         self.is_resumed = is_resumed
+        self.saved_path = None
         self.n_clusters = data["cluster_sequential_number"].nunique()
 
         # Start at the cluster of the first record without a match
@@ -380,34 +405,13 @@ class ClericalApp(tk.Tk):
         """Draw the tool frame and widgets."""
         has_data = self.data is not None
 
-        # Once matching is finished only Open file, Back, and Save and
-        # Close stay usable.
+        # Once matching is finished only Back remains usable.
         review_state = "normal" if has_data and not self.is_finished else "disabled"
         text_state = "disabled" if self.is_finished else "normal"
-        save_state = "normal" if has_data else "disabled"
 
         # Configure the grid so the record counter can move to the right
         # of the tool frame.
-        self.tool_frame.grid_columnconfigure(9, weight=1)
-
-        # Open file button; always usable. If a file is loaded, the user
-        # is asked whether to save it first.
-        self.open_button = tk.Button(
-            self.tool_frame,
-            text="Open file",
-            font=f"Helvetica {self.text_size}",
-            command=self.open_file,
-        )
-        self.open_button.grid(row=0, column=0, padx=5, pady=5)
-
-        self.separator_tf_1 = ttk.Separator(self.tool_frame, orient="vertical")
-        self.separator_tf_1.grid(
-            row=0, column=3, rowspan=1, sticky="ns", padx=10, pady=5
-        )
-        self.separator_tf_2 = ttk.Separator(self.tool_frame, orient="vertical")
-        self.separator_tf_2.grid(
-            row=0, column=7, rowspan=1, sticky="ns", padx=10, pady=5
-        )
+        self.tool_frame.grid_columnconfigure(6, weight=1)
 
         self.highlighter_button = tk.Checkbutton(
             self.tool_frame,
@@ -421,12 +425,16 @@ class ClericalApp(tk.Tk):
             ),
             state=review_state,
         )
-        self.highlighter_button.grid(row=0, column=2, padx=5, pady=5)
-
+        self.highlighter_button.grid(row=0, column=0, padx=5, pady=5)
         # This button is rebuilt on every redraw, so make it look
         # pressed again if differences are currently being shown.
         if self.show_hide_diff:
             self.highlighter_button.select()
+
+        self.separator_tf_1 = ttk.Separator(self.tool_frame, orient="vertical")
+        self.separator_tf_1.grid(
+            row=0, column=1, rowspan=1, sticky="ns", padx=10, pady=5
+        )
 
         self.text_smaller_button = tk.Button(
             self.tool_frame,
@@ -437,7 +445,7 @@ class ClericalApp(tk.Tk):
             command=lambda: self.change_text_size(0),
             state=text_state,
         )
-        self.text_smaller_button.grid(row=0, column=4, sticky="e", pady=5)
+        self.text_smaller_button.grid(row=0, column=2, pady=5)
 
         self.text_bigger_button = tk.Button(
             self.tool_frame,
@@ -448,7 +456,7 @@ class ClericalApp(tk.Tk):
             command=lambda: self.change_text_size(1),
             state=text_state,
         )
-        self.text_bigger_button.grid(row=0, column=5, sticky="w", pady=5, padx=2)
+        self.text_bigger_button.grid(row=0, column=3, padx=2, pady=5)
 
         self.bold_button = tk.Button(
             self.tool_frame,
@@ -459,16 +467,7 @@ class ClericalApp(tk.Tk):
             command=self.make_text_bold,
             state=text_state,
         )
-        self.bold_button.grid(row=0, column=6, sticky="w", pady=5)
-
-        self.save_button = tk.Button(
-            self.tool_frame,
-            text="Save and Close",
-            font=f"Helvetica {self.text_size}",
-            command=self.save_and_close,
-            state=save_state,
-        )
-        self.save_button.grid(row=0, column=8, sticky="e", padx=5, pady=5)
+        self.bold_button.grid(row=0, column=4, pady=5)
 
         # Current cluster counter.
         if has_data:
@@ -479,14 +478,14 @@ class ClericalApp(tk.Tk):
         self.counter_matches = ttk.Label(
             self.tool_frame, text=count_msg, font=f"Helvetica {self.text_size}"
         )
-        self.counter_matches.grid(row=0, column=9, padx=10, sticky="e")
+        self.counter_matches.grid(row=0, column=6, padx=10, sticky="e")
 
     def draw_record_frame(self) -> None:
         """Draw the record frame and widgets."""
         if self.data is None:
             ttk.Label(
                 self.record_frame,
-                text='No file loaded. Click "Open file" to begin.',
+                text="No file loaded. Select File > Open to begin.",
                 font=f"Helvetica {self.text_size}",
             ).grid(row=0, column=0, padx=20, pady=20)
             return
@@ -689,6 +688,9 @@ class ClericalApp(tk.Tk):
 
     def update_gui(self) -> None:
         """Update the GUI labels based on the records."""
+        self.file_menu.entryconfig(
+            "Save", state="normal" if self.data is not None else "disabled"
+        )
         for widget in self.button_frame.winfo_children():
             widget.destroy()
         for widget in self.record_frame.winfo_children():
@@ -894,8 +896,8 @@ class ClericalApp(tk.Tk):
         if self.is_finished:
             self.match_done = ttk.Label(
                 self,
-                text="Matching finished. Press Back to change decisions, or Save and "
-                "Close.",
+                text="Matching finished. Press Back to change decisions, or save "
+                "your progress using File > Save.",
                 foreground="red",
             )
             self.match_done.grid(row=1, column=0, columnspan=1)
@@ -1049,6 +1051,11 @@ class ClericalApp(tk.Tk):
 
             self.show_hide_diff = False
 
+    def save(self) -> None:
+        """Save the current progress without closing the application."""
+        if self.data is not None:
+            self._save()
+
     def _save(self) -> bool:
         """Write the current progress to disk.
 
@@ -1057,11 +1064,14 @@ class ClericalApp(tk.Tk):
         ``False`` if the file could not be written because it is open in
         another program.
         """
+        target = self.paths.completed if self.is_finished else self.paths.working
+        previous = (
+            self.saved_path if self.saved_path is not None else self.paths.working
+        )
         try:
-            self.data.to_csv(self.paths.working, index=False)
-            if self.current_cluster == self.n_clusters:
-                # Matching is complete, so mark the file as done.
-                self.paths.working.replace(self.paths.completed)
+            self.data.to_csv(target, index=False)
+            if previous != target:
+                previous.unlink(missing_ok=True)
         except PermissionError:
             messagebox.showwarning(
                 message="This clerical sample is already open in another program. "
@@ -1069,12 +1079,8 @@ class ClericalApp(tk.Tk):
                 parent=self,
             )
             return False
+        self.saved_path = target
         return True
-
-    def save_and_close(self) -> None:
-        """Save the DataFrame and close the GUI."""
-        if self._save():
-            self.destroy()
 
     def _discard_session(self) -> None:
         """Give up on the current file without saving."""
@@ -1082,19 +1088,12 @@ class ClericalApp(tk.Tk):
         # original name because nothing on disk has changed. Only a file
         # that was already in progress keeps its in-progress name.
         was_done = self.paths.original.stem.endswith(DONE_SUFFIX)
-        if not self.is_resumed or was_done:
+        if self.saved_path is None and (not self.is_resumed or was_done):
             self._release_file(self.paths)
 
     def on_exit(self) -> None:
-        """Ask if the user wants to exit without saving."""
-        if self.data is None:
-            self.destroy()
-            return
-
-        if messagebox.askyesno(
-            "Exit", "Are you sure you want to exit WITHOUT saving?", parent=self
-        ):
-            self._discard_session()
+        """Ask whether to save the current session before quitting."""
+        if self.data is None or self._close_current_session():
             self.destroy()
 
     def _clear_session(self) -> None:
@@ -1105,6 +1104,7 @@ class ClericalApp(tk.Tk):
         self.n_clusters = 0
         self.current_rows = []
         self.is_resumed = False
+        self.saved_path = None
 
         self.selected_ids = ""
         self.undecided_rows.clear()
