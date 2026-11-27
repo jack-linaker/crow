@@ -157,12 +157,19 @@ class ClericalApp(tk.Tk):
         self.file_menu.add_command(
             label="Save", command=self.save, accelerator="Ctrl+S", state="disabled"
         )
+        self.file_menu.add_command(
+            label="Close",
+            command=self.close_file,
+            accelerator="Ctrl+W",
+            state="disabled",
+        )
         self.file_menu.add_separator()
         self.file_menu.add_command(
-            label="Quit", command=self.on_exit, accelerator="Alt+F4"
+            label="Exit", command=self.on_exit, accelerator="Alt+F4"
         )
         self.bind("<Control-o>", lambda _event: self.open_file() or "break")
         self.bind("<Control-s>", lambda _event: self.save() or "break")
+        self.bind("<Control-w>", lambda _event: self.close_file() or "break")
 
     def _build_layout(self) -> None:
         """Create the window size, frames, canvas, and scrollbars."""
@@ -918,6 +925,14 @@ class ClericalApp(tk.Tk):
                 for tag in tags:
                     cells[col].tag_remove(tag, "1.0", "end")
         self.show_hide_diff = False
+
+    def close_file(self) -> None:
+        """Close the current file without quitting the application."""
+        if self.data is None:
+            return
+
+        if self._ask_to_save():
+            self._clear_session()
 
     def save(self) -> None:
         """Save the current progress without closing the application."""
