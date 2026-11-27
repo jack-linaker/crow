@@ -88,9 +88,10 @@ def diff_spans(reference: str, value: str) -> list[tuple[int, int]]:
     """
     spans: list[tuple[int, int]] = []
     start: int | None = None
+    common_length = min(len(reference), len(value))
 
-    for position, (ref_char, char) in enumerate(zip(reference, value, strict=False)):
-        if ref_char != char:
+    for position in range(common_length):
+        if reference[position] != value[position]:
             if start is None:
                 start = position
         elif start is not None:
@@ -98,7 +99,10 @@ def diff_spans(reference: str, value: str) -> list[tuple[int, int]]:
             start = None
 
     if start is not None:
-        spans.append((start, min(len(reference), len(value))))
+        spans.append((start, common_length))
+
+    if len(reference) != len(value):
+        spans.append((common_length, max(len(reference), len(value))))
 
     return spans
 
