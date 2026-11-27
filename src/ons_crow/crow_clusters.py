@@ -138,6 +138,12 @@ def rows_in_cluster(data: pd.DataFrame, cluster: int) -> list[int]:
     return data.index[data["__cluster_sequential_number"] == cluster].to_list()
 
 
+def format_font(size: int, *, bold: bool = False) -> str:
+    """Get the font string for the given size and weight."""
+    weight = " bold" if bold else ""
+    return f"Helvetica {size}{weight}"
+
+
 class Crow(tk.Tk):
     """A window that allows users to clerically review records.
 
@@ -353,12 +359,6 @@ class Crow(tk.Tk):
         messagebox.showerror("Cannot start crow", message, parent=self)
         self.destroy()
 
-    def _font(self, *, bold: bool = False) -> str:
-        """Get the font to use at the current text size."""
-        weight = " bold" if bold else ""
-
-        return f"Helvetica {self.text_size}{weight}"
-
     def open_file(self) -> None:
         """Ask the user for a CSV and load it.
 
@@ -547,7 +547,7 @@ class Crow(tk.Tk):
             indicatoron=False,
             selectcolor="white",
             text="show/hide differences",
-            font=self._font(),
+            font=format_font(self.text_size),
             command=self.toggle_differences,
             height=1,
             state=review_state,
@@ -564,7 +564,7 @@ class Crow(tk.Tk):
 
         text_smaller_button = tk.Button(
             self.tool_frame,
-            font=self._font(),
+            font=format_font(self.text_size),
             text="A-",
             height=1,
             width=3,
@@ -574,7 +574,7 @@ class Crow(tk.Tk):
         text_smaller_button.grid(row=0, column=2, padx=(10, 0), pady=5, sticky="ns")
         text_bigger_button = tk.Button(
             self.tool_frame,
-            font=self._font(),
+            font=format_font(self.text_size),
             text="A+",
             height=1,
             width=3,
@@ -585,7 +585,7 @@ class Crow(tk.Tk):
         bold_button = tk.Button(
             self.tool_frame,
             text="B",
-            font=self._font(bold=True),
+            font=format_font(self.text_size, bold=True),
             height=1,
             width=3,
             command=self.make_text_bold,
@@ -599,7 +599,9 @@ class Crow(tk.Tk):
             count_msg = f"Cluster: {current} / {self.n_clusters}"
         else:
             count_msg = "Cluster: - / -"
-        counter = ttk.Label(self.tool_frame, text=count_msg, font=self._font())
+        counter = ttk.Label(
+            self.tool_frame, text=count_msg, font=format_font(self.text_size)
+        )
         counter.grid(row=0, column=6, padx=10, sticky="e")
 
     def _grid_separator(
@@ -628,7 +630,7 @@ class Crow(tk.Tk):
             ttk.Label(
                 self.record_frame,
                 text="No file loaded. Select File > Open to begin.",
-                font=self._font(),
+                font=format_font(self.text_size),
             ).grid(row=0, column=0, padx=20, pady=20)
 
             return
@@ -639,7 +641,9 @@ class Crow(tk.Tk):
         headers = list(self.column_mapping.values())
         for n, header in enumerate(headers, start=1):
             header_label = ttk.Label(
-                self.record_frame, text=header, font=self._font(bold=True)
+                self.record_frame,
+                text=header,
+                font=format_font(self.text_size, bold=True),
             )
             header_label.grid(row=1, column=n, sticky="w", padx=10, pady=3)
 
@@ -668,7 +672,7 @@ class Crow(tk.Tk):
                 text.insert("1.0", value)
                 text.config(
                     width=len(value) + 10,
-                    font=self._font(bold=self.is_bold),
+                    font=format_font(self.text_size, bold=self.is_bold),
                     state="disabled",
                 )
                 text.grid(row=3 + (v * 2), column=n, padx=10, pady=3, sticky="w")
@@ -705,7 +709,7 @@ class Crow(tk.Tk):
             button = tk.Button(
                 self.button_frame,
                 text=text,
-                font=self._font(),
+                font=format_font(self.text_size),
                 command=command,
                 state=state,
             )
@@ -717,7 +721,9 @@ class Crow(tk.Tk):
         # Add in the comment widget based on config option.
         if self.data is not None and self.comment_box_enabled:
             comment_label = ttk.Label(
-                self.button_frame, text="Comment:", font=self._font(bold=True)
+                self.button_frame,
+                text="Comment:",
+                font=format_font(self.text_size, bold=True),
             )
             comment_label.grid(row=1, column=0, sticky="e")
             self.comment_entry = ttk.Combobox(self.button_frame, state=decide_state)
