@@ -354,6 +354,35 @@ class ClericalApp(tk.Tk):
 
         return True
 
+    def _validate_data(self, data: pd.DataFrame) -> str | None:
+        """Check that the input data contains valid identifiers.
+
+        Returns
+        -------
+        An error message if validation fails, otherwise ``None``.
+        """
+        cluster_id_col = self.settings["id_columns"]["cluster_id"]
+        required_columns = {
+            self.record_id_col,
+            cluster_id_col,
+            *self.column_mapping.keys(),
+        }
+        missing_columns = required_columns - set(data.columns)
+
+        if missing_columns:
+            return f"Missing required columns: {', '.join(sorted(missing_columns))}"
+        if "cluster_sequential_number" in data.columns:
+            return "The input contains a reserved column: cluster_sequential_number."
+
+        record_ids = data[self.record_id_col]
+        if record_ids.eq("").any():
+            return f"The {self.record_id_col} column contains blank IDs."
+        if record_ids.duplicated().any():
+            return f"The {self.record_id_col} column contains duplicate IDs."
+        if data[cluster_id_col].eq("").any():
+            return f"The {cluster_id_col} column contains blank cluster IDs."
+        return None
+
     def load_file(self, chosen_path: str | Path) -> None:
         """Claim, read, validate, and display the chosen file."""
         paths = resolve_session_paths(chosen_path, getpass.getuser())
@@ -372,22 +401,14 @@ class ClericalApp(tk.Tk):
                 paths.original.rename(paths.working)
             except (PermissionError, FileNotFoundError):
                 self._show_file_in_use()
-
                 return
 
         try:
             data = pd.read_csv(paths.working, dtype=str, keep_default_na=False)
-            record_ids = data[self.record_id_col]
-            duplicated_ids = record_ids[record_ids.duplicated()]
-
-            if not duplicated_ids.empty:
+            error = self._validate_data(data)
+            if error:
                 self._release_file(paths)
-                messagebox.showerror(
-                    "Duplicate record IDs",
-                    f"The record ID(s) {duplicated_ids.to_list()} are not unique.",
-                    parent=self,
-                )
-
+                messagebox.showerror("Invalid input file", error, parent=self)
                 return
             self._start_session(data, paths)
         except PermissionError:
