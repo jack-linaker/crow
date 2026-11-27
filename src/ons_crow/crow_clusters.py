@@ -78,9 +78,6 @@ def resolve_session_paths(chosen_path: str | Path, username: str) -> SessionPath
 def diff_spans(reference: str, value: str) -> list[tuple[int, int]]:
     """Find where two strings differ.
 
-    Only positions that exist in both strings are compared, so extra
-    characters on the end of the longer string are ignored.
-
     Returns
     -------
     A ``(start, end)`` pair for each run of differing characters, with
@@ -361,6 +358,9 @@ class ClericalApp(tk.Tk):
         -------
         An error message if validation fails, otherwise ``None``.
         """
+        if data.empty:
+            return "No data found in selected CSV."
+
         cluster_id_col = self.settings["id_columns"]["cluster_id"]
         required_columns = {
             self.record_id_col,
@@ -368,20 +368,25 @@ class ClericalApp(tk.Tk):
             *self.column_mapping.keys(),
         }
         missing_columns = required_columns - set(data.columns)
-
         if missing_columns:
             return f"Missing required columns: {', '.join(sorted(missing_columns))}"
+
+        errors = []
+
         if "cluster_sequential_number" in data.columns:
-            return "The input contains a reserved column: cluster_sequential_number."
+            errors.append(
+                "The input contains a reserved column: cluster_sequential_number."
+            )
 
         record_ids = data[self.record_id_col]
         if record_ids.eq("").any():
-            return f"The {self.record_id_col} column contains blank IDs."
+            errors.append(f"The {self.record_id_col} column contains blank IDs.")
         if record_ids.duplicated().any():
-            return f"The {self.record_id_col} column contains duplicate IDs."
+            errors.append(f"The {self.record_id_col} column contains duplicate IDs.")
         if data[cluster_id_col].eq("").any():
-            return f"The {cluster_id_col} column contains blank cluster IDs."
-        return None
+            errors.append(f"The {cluster_id_col} column contains blank cluster IDs.")
+
+        return "\n".join(errors) or None
 
     def load_file(self, chosen_path: str | Path) -> None:
         """Claim, read, validate, and display the chosen file."""
@@ -462,10 +467,19 @@ class ClericalApp(tk.Tk):
         return data.index[data["cluster_sequential_number"] == cluster].to_list()
 
     @staticmethod
-    def _release_file(paths: SessionPaths) -> None:
-        """Undo the in-progress rename."""
-        if paths.working != paths.original and paths.working.exists():
-            paths.working.rename(paths.original)
+    def _release_file(paths: SessionPaths) -> bool:
+        """Undo the in-progress rename.
+
+        Returns
+        -------
+        ``True`` if the file was released, otherwise ``False``.
+        """
+        if paths.working == paths.original or not paths.working.exists():
+            return True
+        if paths.original.exists():
+            return False
+        paths.working.rename(paths.original)
+        return True
 
     def _show_file_in_use(self) -> None:
         """Tell the user the chosen file is open elsewhere."""
