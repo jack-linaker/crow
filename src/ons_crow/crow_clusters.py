@@ -10,7 +10,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from types import TracebackType
-from typing import NamedTuple, override
+from typing import Literal, NamedTuple, override
 
 import pandas as pd
 
@@ -95,7 +95,7 @@ def diff_spans(reference: str, value: str) -> list[tuple[int, int]]:
 
 
 class ClericalApp(tk.Tk):
-    """A window and allows users to clerically review records.
+    """A window that allows users to clerically review records.
 
     The app starts with no file loaded. A file is chosen from the File
     menu, which calls :meth:`open_file`.
@@ -114,26 +114,15 @@ class ClericalApp(tk.Tk):
         self.current_rows: list[int] = []
         self.is_resumed = False
         self.saved_path: Path | None = None
-
-        # Records ticked in the current cluster, as a comma-joined
-        # string of record IDs.
-        self.selected_ids = ""
         self.match_done: ttk.Label | None = None
 
-        # Create the text size component.
+        # Display options.
         self.text_size = DEFAULT_FONT_SIZE
-        self.text_bold_boolean = 0
-        self.text_bold = ""
-
-        # SHOW/HIDE DIFFERENCES CLASS VARIABLES
-        # Toggle on and off.
+        self.is_bold = False
         self.show_hide_diff = False
 
-        # A container to hold the names of all their tags.
+        # The names of the tags that highlight differences, by column.
         self.tags_container: dict[str, list[str]] = {}
-
-        # A list of all the columns that need comparing.
-        self.columns_to_compare: list[str] = []
 
         # The widgets for the records currently on screen, rebuilt on
         # every redraw. record_cells[v] maps a column name to the Text
@@ -142,20 +131,18 @@ class ClericalApp(tk.Tk):
         self.row_check_vars: list[tk.IntVar] = []
         self.row_checkbuttons: list[tk.Checkbutton] = []
 
-        # Set the window title.
         self.title("Crow")
 
         # Create a protocol for if user presses the 'X' (top right).
         self.protocol("WM_DELETE_WINDOW", self.on_exit)
 
-        self.style = ttk.Style()
-        self.style.configure(".", font=("Helvetica", f"{self.text_size}"))
+        style = ttk.Style()
+        style.configure(".", font=("Helvetica", f"{self.text_size}"))
+        style.configure("grey.TSeparator", background="Wheat4")
 
         self._build_menu()
         self._build_layout()
-        self.draw_tool_frame()
-        self.draw_record_frame()
-        self.draw_button_frame()
+        self.update_gui()
 
     def _build_menu(self) -> None:
         """Create the menu bar and its keyboard shortcuts."""
@@ -191,9 +178,7 @@ class ClericalApp(tk.Tk):
 
         # Create the tool frame.
         self.tool_frame = ttk.LabelFrame(self, text="Tools")
-        self.tool_frame.grid(
-            row=0, column=0, columnspan=1, sticky="ew", padx=10, pady=10
-        )
+        self.tool_frame.grid(row=0, column=0, sticky="ew", padx=10, pady=10)
 
         # Create a container to hold the scrollable canvas that will
         # contain the record frame.
@@ -236,7 +221,7 @@ class ClericalApp(tk.Tk):
 
         # Create the button frame.
         self.button_frame = ttk.Frame(self)
-        self.button_frame.grid(row=2, column=0, columnspan=1, padx=10, pady=10)
+        self.button_frame.grid(row=2, column=0, padx=10, pady=10)
 
     @property
     def record_id_col(self) -> str:
@@ -249,9 +234,42 @@ class ClericalApp(tk.Tk):
         return bool(int(self.settings["custom_settings"]["comment_box"]))
 
     @property
+    def record_columns(self) -> list[str]:
+        """The data columns shown for each record, in display order."""
+        return self._config_names("column_file_info_and_order")
+
+    @property
     def is_finished(self) -> bool:
         """Whether a file is loaded and all clusters are decided."""
         return self.data is not None and self.current_cluster >= self.n_clusters
+
+    @property
+    def is_reviewing(self) -> bool:
+        """Whether a file is loaded and still has clusters to decide."""
+        return self.data is not None and not self.is_finished
+
+    @property
+    def can_go_back(self) -> bool:
+        """Whether there is an earlier decision to step back to."""
+        return self.data is not None and (
+            self.current_cluster > 0 or self.current_num_cluster_decisions() > 0
+        )
+
+    @property
+    def loaded_paths(self) -> SessionPaths:
+        """The loaded file's paths. Only valid while a file is open."""
+        if self.paths is None:
+            msg = "No file is loaded."
+            raise RuntimeError(msg)
+        return self.paths
+
+    @property
+    def loaded_data(self) -> pd.DataFrame:
+        """The loaded data. Only valid while a file is open."""
+        if self.data is None:
+            msg = "No file is loaded."
+            raise RuntimeError(msg)
+        return self.data
 
     @override
     def report_callback_exception(
@@ -271,14 +289,31 @@ class ClericalApp(tk.Tk):
         messagebox.showerror("Cannot start crow", message, parent=self)
         self.destroy()
 
+    def _config_names(self, section: str) -> list[str]:
+        """Get the first field of each entry in a config section.
+
+        Spaces are removed before each entry is split on commas.
+        """
+        entries = self.settings[section]
+        return [entries[key].replace(" ", "").split(",")[0] for key in entries]
+
+    def _font(self, *, bold: bool = False) -> str:
+        """Get the font to use at the current text size."""
+        weight = " bold" if bold else ""
+
+        return f"Helvetica {self.text_size}{weight}"
+
     def open_file(self) -> None:
         """Ask the user for a CSV and load it.
 
         If a file is already loaded, the user is first asked whether to
         save it.
         """
-        if self.data is not None and not self._close_current_session():
-            return
+        if self.data is not None:
+            if not self._ask_to_save():
+                return
+            self._clear_session()
+
         chosen_path = filedialog.askopenfilename(
             parent=self, filetypes=[("CSV files", "*.csv")]
         )
@@ -286,13 +321,13 @@ class ClericalApp(tk.Tk):
         if chosen_path:
             self.load_file(chosen_path)
 
-    def _close_current_session(self) -> bool:
-        """Ask whether to save the loaded file, then unload it.
+    def _ask_to_save(self) -> bool:
+        """Ask whether to save the loaded file, then save or discard it.
 
         Returns
         -------
         ``False`` if the user cancelled or the save failed, in which
-        case the current file stays loaded.
+        case the current file should stay loaded.
         """
         should_save = messagebox.askyesnocancel(
             "Save current file?",
@@ -304,11 +339,8 @@ class ClericalApp(tk.Tk):
             return False
 
         if should_save:
-            if not self._save():
-                return False
-        else:
-            self._discard_session()
-        self._clear_session()
+            return self._save()
+        self._discard_session()
 
         return True
 
@@ -365,6 +397,9 @@ class ClericalApp(tk.Tk):
         cluster_var = self.settings["cluster_id_number"]["cluster_id"]
         cluster_codes, unique_clusters = pd.factorize(data[cluster_var])
         data["cluster_sequential_number"] = cluster_codes
+
+        if self.comment_box_enabled and "Comments" not in data.columns:
+            data["Comments"] = ""
         self.data = data
         self.paths = paths
         self.is_resumed = is_resumed
@@ -380,27 +415,8 @@ class ClericalApp(tk.Tk):
             self.current_cluster = self.n_clusters
 
         self.current_rows = self._rows_in_cluster(self.current_cluster)
-        self.selected_ids = ""
-        self.tags_container = {}
-        self.columns_to_compare = []
         self.show_hide_diff = False
         self.update_gui()
-
-    @property
-    def loaded_paths(self) -> SessionPaths:
-        """The loaded file's paths. Only valid while a file is open."""
-        if self.paths is None:
-            msg = "No file is loaded."
-            raise RuntimeError(msg)
-        return self.paths
-
-    @property
-    def loaded_data(self) -> pd.DataFrame:
-        """The loaded data. Only valid while a file is open."""
-        if self.data is None:
-            msg = "No file is loaded."
-            raise RuntimeError(msg)
-        return self.data
 
     def _rows_in_cluster(self, cluster: int) -> list[int]:
         """Get the row labels of the records in a cluster."""
@@ -431,79 +447,86 @@ class ClericalApp(tk.Tk):
 
     def draw_tool_frame(self) -> None:
         """Draw the tool frame and widgets."""
-        has_data = self.data is not None
-
         # Once matching is finished only Back remains usable.
-        review_state = "normal" if has_data and not self.is_finished else "disabled"
+        review_state = "normal" if self.is_reviewing else "disabled"
         text_state = "disabled" if self.is_finished else "normal"
 
         # Configure the grid so the record counter can move to the right
         # of the tool frame.
         self.tool_frame.grid_columnconfigure(6, weight=1)
-        self.highlighter_button = tk.Checkbutton(
+        highlighter_button = tk.Checkbutton(
             self.tool_frame,
             indicatoron=False,
             selectcolor="white",
             text="show/hide differences",
-            font=f"Helvetica {self.text_size}",
-            command=lambda: self.show_hide_differences(
-                highlight_on=self.show_hide_diff
-            ),
+            font=self._font(),
+            command=self.toggle_differences,
             height=1,
             state=review_state,
             width=20,
         )
-        self.highlighter_button.grid(row=0, column=0, padx=10, pady=5, sticky="ns")
+        highlighter_button.grid(row=0, column=0, padx=10, pady=5, sticky="ns")
 
         # This button is rebuilt on every redraw, so make it look
         # pressed again if differences are currently being shown.
         if self.show_hide_diff:
-            self.highlighter_button.select()
-        self.separator_tf_1 = ttk.Separator(self.tool_frame, orient="vertical")
-        self.separator_tf_1.grid(row=0, column=1, rowspan=1, pady=5, sticky="ns")
-        self.text_smaller_button = tk.Button(
+            highlighter_button.select()
+        separator = ttk.Separator(self.tool_frame, orient="vertical")
+        separator.grid(row=0, column=1, pady=5, sticky="ns")
+
+        text_smaller_button = tk.Button(
             self.tool_frame,
-            font=f"Helvetica {self.text_size}",
+            font=self._font(),
             text="A-",
             height=1,
             width=3,
             command=lambda: self.change_font_size(-1),
             state=text_state,
         )
-        self.text_smaller_button.grid(
-            row=0, column=2, padx=(10, 0), pady=5, sticky="ns"
-        )
-        self.text_bigger_button = tk.Button(
+        text_smaller_button.grid(row=0, column=2, padx=(10, 0), pady=5, sticky="ns")
+        text_bigger_button = tk.Button(
             self.tool_frame,
-            font=f"Helvetica {self.text_size}",
+            font=self._font(),
             text="A+",
             height=1,
             width=3,
             command=lambda: self.change_font_size(1),
             state=text_state,
         )
-        self.text_bigger_button.grid(row=0, column=3, padx=2, pady=5, sticky="ns")
-        self.bold_button = tk.Button(
+        text_bigger_button.grid(row=0, column=3, padx=2, pady=5, sticky="ns")
+        bold_button = tk.Button(
             self.tool_frame,
             text="B",
-            font=f"Helvetica {self.text_size} bold",
+            font=self._font(bold=True),
             height=1,
             width=3,
             command=self.make_text_bold,
             state=text_state,
         )
-        self.bold_button.grid(row=0, column=4, pady=5, sticky="ns")
+        bold_button.grid(row=0, column=4, pady=5, sticky="ns")
 
         # Current cluster counter.
-        if has_data:
+        if self.data is not None:
             current = min(self.current_cluster + 1, self.n_clusters)
             count_msg = f"Cluster: {current} / {self.n_clusters}"
         else:
             count_msg = "Cluster: - / -"
-        self.counter_matches = ttk.Label(
-            self.tool_frame, text=count_msg, font=f"Helvetica {self.text_size}"
+        counter = ttk.Label(self.tool_frame, text=count_msg, font=self._font())
+        counter.grid(row=0, column=6, padx=10, sticky="e")
+
+    def _grid_separator(
+        self, row: int, columnspan: int, style: str = "TSeparator"
+    ) -> None:
+        """Draw a horizontal line across the record frame."""
+        separator = ttk.Separator(self.record_frame, orient="horizontal", style=style)
+        separator.grid(
+            row=row,
+            column=0,
+            columnspan=columnspan,
+            sticky="ns",
+            ipadx=80 * columnspan * self.text_size / DEFAULT_FONT_SIZE,
+            ipady=1,
         )
-        self.counter_matches.grid(row=0, column=6, padx=10, sticky="e")
 
     def draw_record_frame(self) -> None:
         """Draw the record frame and widgets."""
@@ -517,181 +540,101 @@ class ClericalApp(tk.Tk):
             ttk.Label(
                 self.record_frame,
                 text="No file loaded. Select File > Open to begin.",
-                font=f"Helvetica {self.text_size}",
+                font=self._font(),
             ).grid(row=0, column=0, padx=20, pady=20)
 
             return
-        num_match_cols = 0
+        data = self.data
 
         # Create column header labels and place all them on row 1,
-        # column n + 1.
-        for n, column_title in enumerate(
-            self.settings.options("column_headers_and_order")
-        ):
-            col_header = (
-                self.settings["column_headers_and_order"][column_title]
-                .replace(" ", "")
-                .split(",")
-            )
+        # column n.
+        headers = self._config_names("column_headers_and_order")
+        for n, header in enumerate(headers, start=1):
             header_label = ttk.Label(
-                self.record_frame,
-                text=col_header[0],
-                font=f"Helvetica {self.text_size} bold",
+                self.record_frame, text=header, font=self._font(bold=True)
             )
-            header_label.grid(
-                row=1, column=n + 1, columnspan=1, sticky="w", padx=10, pady=3
-            )
-            num_match_cols += 1
+            header_label.grid(row=1, column=n, sticky="w", padx=10, pady=3)
 
-        text_size_multiplier = self.text_size / DEFAULT_FONT_SIZE
-
-        style = ttk.Style()
-        style.configure("grey.TSeparator", background="Wheat4")
-        header_separator = ttk.Separator(
-            self.record_frame, orient="horizontal", style="grey.TSeparator"
-        )
-        header_separator.grid(
-            row=2,
-            column=0,
-            columnspan=num_match_cols + 1,
-            sticky="ns",
-            ipadx=80 * (num_match_cols + 1) * text_size_multiplier,
-            ipady=1,
-        )
+        # The separator under the headers spans the checkbox column and
+        # one column per header.
+        columnspan = len(headers) + 1
+        self._grid_separator(row=2, columnspan=columnspan, style="grey.TSeparator")
 
         # Create one checkbox and row separator for each record.
         for v, row_label in enumerate(self.current_rows):
             check_var = tk.IntVar()
-            checkbutton = tk.Checkbutton(
-                self.record_frame,
-                variable=check_var,
-            )
+            checkbutton = tk.Checkbutton(self.record_frame, variable=check_var)
 
-            if self.data.loc[row_label, "Match"] != "":
+            if data.loc[row_label, "Match"] != "":
                 checkbutton.config(state="disabled")
             checkbutton.grid(row=3 + (v * 2), column=0)
             self.row_check_vars.append(check_var)
             self.row_checkbuttons.append(checkbutton)
-            row_separator = ttk.Separator(self.record_frame, orient="horizontal")
-            row_separator.grid(
-                row=4 + (v * 2),
-                column=0,
-                columnspan=num_match_cols + 1,
-                sticky="ns",
-                ipadx=80 * (num_match_cols + 1) * text_size_multiplier,
-                ipady=1,
-            )
+            self._grid_separator(row=4 + (v * 2), columnspan=columnspan)
 
         # Create the configured record columns.
-        for n, column_file_title in enumerate(
-            self.settings.options("column_file_info_and_order")
-        ):
-            col_header = (
-                self.settings["column_file_info_and_order"][column_file_title]
-                .replace(" ", "")
-                .split(",")
-            )
-            column = col_header[0]
-
-            if column not in self.columns_to_compare:
-                self.columns_to_compare.append(column)
-
+        for n, column in enumerate(self.record_columns, start=1):
             for v, row_label in enumerate(self.current_rows):
-                value = str(self.data.loc[row_label, column])
-                text = tk.Text(
-                    self.record_frame,
-                    height=1,
-                    relief="flat",
-                    bg="gray93",
-                )
+                value = str(data.loc[row_label, column])
+                text = tk.Text(self.record_frame, height=1, relief="flat", bg="gray93")
                 text.insert("1.0", value)
                 text.config(
                     width=len(value) + 10,
-                    font=f"Helvetica {self.text_size} {self.text_bold}",
+                    font=self._font(bold=self.is_bold),
                     state="disabled",
                 )
-                text.grid(
-                    row=3 + (v * 2),
-                    column=n + 1,
-                    columnspan=1,
-                    padx=10,
-                    pady=3,
-                    sticky="w",
-                )
+                text.grid(row=3 + (v * 2), column=n, padx=10, pady=3, sticky="w")
                 self.record_cells[v][column] = text
 
     def draw_button_frame(self) -> None:
         """Draw the button frame and widgets."""
-        has_data = self.data is not None
-        state = "normal" if has_data else "disabled"
-        decide_state = "normal" if has_data and not self.is_finished else "disabled"
-        self.match_button = tk.Button(
-            self.button_frame,
-            text="Match",
-            font=f"Helvetica {self.text_size}",
-            command=lambda: self.update_index(is_match=True),
-            bg="DarkSeaGreen1",
-            state=decide_state,
+        decide_state: Literal["normal", "disabled"] = (
+            "normal" if self.is_reviewing else "disabled"
         )
-        self.match_button.grid(row=0, column=0, columnspan=1, padx=15, pady=10)
-        self.non_match_button = tk.Button(
-            self.button_frame,
-            text="No more matches",
-            font=f"Helvetica {self.text_size}",
-            command=lambda: self.update_index(is_match=False),
-            bg="light salmon",
-            state=decide_state,
+        back_state: Literal["normal", "disabled"] = (
+            "normal" if self.can_go_back else "disabled"
         )
-        self.non_match_button.grid(row=0, column=1, columnspan=1, padx=15, pady=10)
-        self.back_button = tk.Button(
-            self.button_frame,
-            text="Back",
-            font=f"Helvetica {self.text_size}",
-            command=self.go_back,
-            state=state,
-        )
-        self.back_button.grid(row=0, column=2, columnspan=1, padx=15, pady=10)
-        self.select_all_button = tk.Button(
-            self.button_frame,
-            text="Select All",
-            font=f"Helvetica {self.text_size}",
-            command=self.select_all_checkboxes,
-            bg="LightBlue1",
-            state=decide_state,
-        )
-        self.select_all_button.grid(row=0, column=3, padx=15, pady=10)
 
-        if self.data is None:
-            return
+        # Each button is (text, command, background colour, state).
+        buttons = [
+            (
+                "Match",
+                lambda: self.update_index(is_match=True),
+                "DarkSeaGreen1",
+                decide_state,
+            ),
+            (
+                "No more matches",
+                lambda: self.update_index(is_match=False),
+                "light salmon",
+                decide_state,
+            ),
+            ("Back", self.go_back, None, back_state),
+            ("Select All", self.select_all_checkboxes, "LightBlue1", decide_state),
+        ]
 
-        # Disable back button if no previous clusters exist.
-        if self.current_cluster == 0 and self.current_num_cluster_decisions() == 0:
-            self.back_button.config(state="disabled")
+        for column, (text, command, colour, state) in enumerate(buttons):
+            button = tk.Button(
+                self.button_frame,
+                text=text,
+                font=self._font(),
+                command=command,
+                state=state,
+            )
+
+            if colour is not None:
+                button.configure(bg=colour)
+            button.grid(row=0, column=column, padx=15, pady=10)
 
         # Add in the comment widget based on config option.
-        if self.comment_box_enabled:
-            # Create comments column if one does not exist.
-            if "Comments" not in self.data:
-                self.data["Comments"] = ""
-
-            # Get the position info from button 1.
-            info_button = self.match_button.grid_info()
-            self.comment_label = ttk.Label(
-                self.button_frame,
-                text="Comment:",
-                font=f"Helvetica {self.text_size} bold",
+        if self.data is not None and self.comment_box_enabled:
+            comment_label = ttk.Label(
+                self.button_frame, text="Comment:", font=self._font(bold=True)
             )
-            self.comment_label.grid(
-                row=info_button["row"] + 1, column=0, columnspan=1, sticky="e"
-            )
+            comment_label.grid(row=1, column=0, sticky="e")
             self.comment_entry = ttk.Combobox(self.button_frame, state=decide_state)
             self.comment_entry.grid(
-                row=info_button["row"] + 1,
-                column=1,
-                columnspan=3,
-                sticky="sew",
-                padx=5,
-                pady=5,
+                row=1, column=1, columnspan=3, sticky="sew", padx=5, pady=5
             )
             comment_values = self.settings["custom_settings"]["comment_values"]
 
@@ -699,49 +642,30 @@ class ClericalApp(tk.Tk):
                 self.comment_entry["values"] = comment_values.split(",")
 
     def update_gui(self) -> None:
-        """Update the GUI labels based on the records."""
+        """Redraw everything from the current state."""
         self.file_menu.entryconfig(
             "Save", state="normal" if self.data is not None else "disabled"
         )
 
-        for widget in self.button_frame.winfo_children():
-            widget.destroy()
-
-        for widget in self.record_frame.winfo_children():
-            widget.destroy()
-
-        for widget in self.tool_frame.winfo_children():
-            widget.destroy()
+        for frame in (self.button_frame, self.record_frame, self.tool_frame):
+            for widget in frame.winfo_children():
+                widget.destroy()
         self.draw_tool_frame()
         self.draw_record_frame()
         self.draw_button_frame()
         self._update_finished_label()
 
-        if self.data is not None:
-            # Clear comment box entry.
-            if self.comment_box_enabled:
-                self.comment_entry.delete(0, "end")
-
-            # Disable back button if no previous clusters exist.
-            if self.current_cluster == 0 and self.current_num_cluster_decisions() == 0:
-                self.back_button.config(state="disabled")
-            else:
-                self.back_button.config(state="normal")
+        # The old tags belonged to the widgets that were just destroyed.
         self.tags_container = {}
 
         # Re-apply the highlighting to the new records if it is switched
         # on. There is nothing to highlight once matching is finished.
         if self.show_hide_diff and self.current_rows:
-            self.show_hide_differences(highlight_on=False)
+            self._add_difference_tags()
 
     def make_text_bold(self) -> None:
         """Toggle text boldness."""
-        if not self.text_bold_boolean:
-            self.text_bold_boolean = 1
-            self.text_bold = "bold"
-        else:
-            self.text_bold_boolean = 0
-            self.text_bold = ""
+        self.is_bold = not self.is_bold
         self.update_gui()
 
     def change_font_size(self, delta: int) -> None:
@@ -756,14 +680,17 @@ class ClericalApp(tk.Tk):
         self.text_size += delta
         self.update_gui()
 
-    def get_matches(self) -> None:
-        """Append the IDs of the ticked records to ``selected_ids``."""
+    def _ticked_record_ids(self) -> list[str]:
+        """Get the IDs of the records ticked in the current cluster."""
         record_ids = self.loaded_data[self.record_id_col]
-        for check_var, row_label in zip(
-            self.row_check_vars, self.current_rows, strict=True
-        ):
-            if check_var.get():
-                self.selected_ids += f"{record_ids[row_label]},"
+
+        return [
+            str(record_ids[row_label])
+            for check_var, row_label in zip(
+                self.row_check_vars, self.current_rows, strict=True
+            )
+            if check_var.get()
+        ]
 
     def current_num_cluster_decisions(self) -> int:
         """Count the records in the current cluster with a decision.
@@ -778,20 +705,6 @@ class ClericalApp(tk.Tk):
         match_values = self.loaded_data["Match"].loc[self.current_rows]
         return len(match_values[match_values != ""])
 
-    def update_df(self, *, is_match: bool) -> None:
-        """Update the DataFrame with the matching outcome.
-
-        Parameters
-        ----------
-        is_match
-            ``True`` if the match button was pressed, ``False`` if the
-            no more matches button was pressed.
-        """
-        if is_match:
-            self._record_match()
-        else:
-            self._record_no_match()
-
     def _record_no_match(self) -> None:
         """Mark every undecided record in the cluster as a non-match."""
         data = self.loaded_data
@@ -803,17 +716,16 @@ class ClericalApp(tk.Tk):
                 if self.comment_box_enabled:
                     data.loc[i, "Comments"] = self.comment_entry.get()
 
-    def _record_match(self) -> None:
+    def _record_match(self, ticked_ids: list[str]) -> None:
         """Record the ticked records as a match."""
-        selected_ids = {r for r in self.selected_ids.split(",") if r}
-
-        if len(selected_ids) < MIN_RECORDS_FOR_MATCH:
+        if len(ticked_ids) < MIN_RECORDS_FOR_MATCH:
             messagebox.showwarning(
                 message="Two or more records must be selected to make a match.",
                 parent=self,
             )
             return
 
+        match_text = "".join(f"{record_id}," for record_id in ticked_ids)
         data = self.loaded_data
         record_ids = data[self.record_id_col]
         undecided_rows: list[int] = []
@@ -822,8 +734,8 @@ class ClericalApp(tk.Tk):
             if data.loc[i, "Match"] != "":
                 continue
 
-            if record_ids[i] in selected_ids:
-                data.loc[i, "Match"] = self.selected_ids
+            if str(record_ids[i]) in ticked_ids:
+                data.loc[i, "Match"] = match_text
 
                 if self.comment_box_enabled:
                     data.loc[i, "Comments"] = self.comment_entry.get()
@@ -835,7 +747,7 @@ class ClericalApp(tk.Tk):
             data.loc[undecided_rows[0], "Match"] = "No match in cluster"
 
     def update_index(self, *, is_match: bool) -> None:
-        """Record the decision, then move on to the next cluster if done.
+        """Record the decision and move on to the next cluster if done.
 
         Parameters
         ----------
@@ -843,32 +755,18 @@ class ClericalApp(tk.Tk):
             ``True`` if the match button was pressed, ``False`` if the
             no more matches button was pressed.
         """
-        # Update the list of matching record IDs.
-        self.get_matches()
+        if is_match:
+            self._record_match(self._ticked_record_ids())
+        else:
+            self._record_no_match()
 
-        # Update the underlying DataFrame with matching record IDs.
-        self.update_df(is_match=is_match)
-        self.update_gui()
+        # Move on once every record in the cluster has a decision. If
+        # that was the last cluster, the redraw also puts everything in
+        # its finished state.
+        if self.current_num_cluster_decisions() == len(self.current_rows):
+            self.current_cluster += 1
+            self.current_rows = self._rows_in_cluster(self.current_cluster)
 
-        # Reset match string so different pairings can be made in that
-        # cluster.
-        self.selected_ids = ""
-
-        # If match button has been clicked and there are still unmatched
-        # records in cluster, stay on this cluster
-        cluster_has_undecided = (
-            len(self.current_rows) > self.current_num_cluster_decisions()
-        )
-
-        if is_match and cluster_has_undecided:
-            return
-
-        # Otherwise no more matches can be made in this cluster, so move
-        # to the next one. If that was the last cluster, the redraw also
-        # puts everything in its finished state.
-        self.current_cluster += 1
-        self.current_rows = self._rows_in_cluster(self.current_cluster)
-        self.tags_container = {}
         self.update_gui()
 
     def _update_finished_label(self) -> None:
@@ -884,7 +782,7 @@ class ClericalApp(tk.Tk):
                 "your progress using File > Save.",
                 foreground="red",
             )
-            self.match_done.grid(row=1, column=0, columnspan=1)
+            self.match_done.grid(row=1, column=0)
 
     def go_back(self) -> None:
         """Go back to the previous cluster."""
@@ -900,9 +798,6 @@ class ClericalApp(tk.Tk):
         if self.comment_box_enabled:
             data.loc[self.current_rows, "Comments"] = ""
 
-        # Clean the selection.
-        self.selected_ids = ""
-
         # Redrawing also re-enables the match buttons and removes the
         # finished message when stepping back out of the finished state.
         self.update_gui()
@@ -913,16 +808,9 @@ class ClericalApp(tk.Tk):
             if str(checkbutton.cget("state")) == "normal":
                 checkbutton.select()
 
-    def show_hide_differences(self, *, highlight_on: bool) -> None:
-        """Toggle highlight of record value differences.
-
-        Parameters
-        ----------
-        highlight_on
-            Whether differences are currently highlighted. If not, they
-            are highlighted; if so, the highlighting is removed.
-        """
-        if highlight_on:
+    def toggle_differences(self) -> None:
+        """Show or hide the highlighting of record value differences."""
+        if self.show_hide_diff:
             self._remove_difference_tags()
         else:
             self._add_difference_tags()
@@ -932,7 +820,7 @@ class ClericalApp(tk.Tk):
         self.show_hide_diff = True
         data = self.loaded_data
 
-        for col in self.columns_to_compare:
+        for col in self.record_columns:
             reference_value = str(data.loc[self.current_rows[0], col])
 
             for n, row_label in enumerate(self.current_rows[1:], start=1):
@@ -972,7 +860,7 @@ class ClericalApp(tk.Tk):
         """
         paths = self.loaded_paths
         target = paths.completed if self.is_finished else paths.working
-        previous = self.saved_path if self.saved_path is not None else paths.working
+        previous = self.saved_path or paths.working
 
         try:
             self.loaded_data.to_csv(target, index=False)
@@ -1004,7 +892,7 @@ class ClericalApp(tk.Tk):
 
     def on_exit(self) -> None:
         """Ask whether to save the current session before quitting."""
-        if self.data is None or self._close_current_session():
+        if self.data is None or self._ask_to_save():
             self.destroy()
 
     def _clear_session(self) -> None:
@@ -1016,9 +904,6 @@ class ClericalApp(tk.Tk):
         self.current_rows = []
         self.is_resumed = False
         self.saved_path = None
-        self.selected_ids = ""
-        self.tags_container = {}
-        self.columns_to_compare = []
         self.show_hide_diff = False
         self.update_gui()
 
