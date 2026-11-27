@@ -66,6 +66,34 @@ def resolve_session_paths(chosen_path: str | Path, username: str) -> SessionPath
     )
 
 
+def diff_spans(reference: str, value: str) -> list[tuple[int, int]]:
+    """Find where two strings differ.
+
+    Only positions that exist in both strings are compared, so extra
+    characters on the end of the longer string are ignored.
+
+    Returns
+    -------
+    A ``(start, end)`` pair for each run of differing characters, with
+    ``end`` not included.
+    """
+    spans: list[tuple[int, int]] = []
+    start: int | None = None
+
+    for position, (ref_char, char) in enumerate(zip(reference, value, strict=False)):
+        if ref_char != char:
+            if start is None:
+                start = position
+        elif start is not None:
+            spans.append((start, position))
+            start = None
+
+    if start is not None:
+        spans.append((start, min(len(reference), len(value))))
+
+    return spans
+
+
 class ClericalApp(tk.Tk):
     """A window and allows users to clerically review records.
 
@@ -88,10 +116,8 @@ class ClericalApp(tk.Tk):
         self.saved_path: Path | None = None
 
         # Records ticked in the current cluster, as a comma-joined
-        # string of record IDs, and rows in the cluster not yet given a
-        # decision.
+        # string of record IDs.
         self.selected_ids = ""
-        self.undecided_rows: list[int] = []
         self.match_done: ttk.Label | None = None
 
         # Set the window title.
@@ -197,14 +223,10 @@ class ClericalApp(tk.Tk):
         self.show_hide_diff = False
 
         # A container to hold the names of all their tags.
-        self.tags_container = {}
-
-        # A dictionary containing column headers as keys and items of
-        # the first row as values.
-        self.comparison_values = {}
+        self.tags_container: dict[str, list[str]] = {}
 
         # A list of all the columns that need comparing.
-        self.columns_to_compare = []
+        self.columns_to_compare: list[str] = []
 
         # The widgets for the records currently on screen, rebuilt on
         # every redraw. record_cells[v] maps a column name to the Text
@@ -228,7 +250,7 @@ class ClericalApp(tk.Tk):
 
     @property
     def is_finished(self) -> bool:
-        """Whether a file is loaded and every cluster has been decided."""
+        """Whether a file is loaded and all clusters are decided."""
         return self.data is not None and self.current_cluster >= self.n_clusters
 
     @override
@@ -359,12 +381,18 @@ class ClericalApp(tk.Tk):
 
         self.current_rows = self._rows_in_cluster(self.current_cluster)
         self.selected_ids = ""
-        self.undecided_rows.clear()
         self.tags_container = {}
-        self.comparison_values = {}
         self.columns_to_compare = []
         self.show_hide_diff = False
         self.update_gui()
+
+    @property
+    def loaded_paths(self) -> SessionPaths:
+        """The loaded file's paths. Only valid while a file is open."""
+        if self.paths is None:
+            msg = "No file is loaded."
+            raise RuntimeError(msg)
+        return self.paths
 
     @property
     def loaded_data(self) -> pd.DataFrame:
@@ -700,7 +728,6 @@ class ClericalApp(tk.Tk):
             else:
                 self.back_button.config(state="normal")
         self.tags_container = {}
-        self.comparison_values = {}
 
         # Re-apply the highlighting to the new records if it is switched
         # on. There is nothing to highlight once matching is finished.
@@ -827,9 +854,6 @@ class ClericalApp(tk.Tk):
         # cluster.
         self.selected_ids = ""
 
-        # Clear the list of records in cluster remaining unmatched.
-        self.undecided_rows.clear()
-
         # If match button has been clicked and there are still unmatched
         # records in cluster, stay on this cluster
         cluster_has_undecided = (
@@ -848,7 +872,7 @@ class ClericalApp(tk.Tk):
         self.update_gui()
 
     def _update_finished_label(self) -> None:
-        """Show the finished message only while there is nothing left to decide."""
+        """Show the finished message once every cluster is decided."""
         if self.match_done is not None:
             self.match_done.destroy()
             self.match_done = None
@@ -870,16 +894,14 @@ class ClericalApp(tk.Tk):
             self.current_cluster -= 1
             self.current_rows = self._rows_in_cluster(self.current_cluster)
 
-        # Reset new (previous record) to empty strings.
-        for i in self.current_rows:
-            self.data.loc[i, "Match"] = ""
-            self.data.loc[i, "Comments"] = ""
+        # Reset the cluster's decisions and comments to empty strings.
+        data = self.loaded_data
+        data.loc[self.current_rows, "Match"] = ""
+        if self.comment_box_enabled:
+            data.loc[self.current_rows, "Comments"] = ""
 
         # Clean the selection.
         self.selected_ids = ""
-
-        # Clear list of not matched yet.
-        self.undecided_rows.clear()
 
         # Redrawing also re-enables the match buttons and removes the
         # finished message when stepping back out of the finished state.
@@ -900,64 +922,40 @@ class ClericalApp(tk.Tk):
             Whether differences are currently highlighted. If not, they
             are highlighted; if so, the highlighting is removed.
         """
-        if not highlight_on:
-            self.show_hide_diff = True
-
-            # Compare each record with the first record in the cluster.
-            for col in self.columns_to_compare:
-                self.comparison_values[col] = str(
-                    self.data.loc[self.current_rows[0], col]
-                )
-
-                for n, current_comparison_row in enumerate(self.current_rows[1:]):
-                    current_value = str(self.data.loc[current_comparison_row, col])
-                    reference_value = self.comparison_values[col]
-                    char_consistent = []
-                    container = []
-                    string_start = True
-
-                    for count, (char_comparison, char_highlight) in enumerate(
-                        zip(reference_value, current_value)
-                    ):
-                        if char_comparison != char_highlight:
-                            if string_start:
-                                container.append(count)
-                                string_start = False
-
-                            if (
-                                count
-                                == min(len(reference_value), len(current_value)) - 1
-                            ):
-                                container.append(count + 1)
-                                char_consistent.append(container)
-                        elif not string_start:
-                            container.append(count)
-                            string_start = True
-                            char_consistent.append(container)
-                            container = []
-
-                    for tag_adder, positions in enumerate(char_consistent):
-                        tag = f"{col}_diff{tag_adder}"
-
-                        if col not in self.tags_container:
-                            self.tags_container[col] = []
-
-                        if tag not in self.tags_container[col]:
-                            self.tags_container[col].append(tag)
-                        text = self.record_cells[n + 1][col]
-                        text.tag_add(tag, f"1.{positions[0]}", f"1.{positions[-1]}")
-                        text.tag_config(
-                            tag,
-                            background="yellow",
-                            foreground="black",
-                        )
+        if highlight_on:
+            self._remove_difference_tags()
         else:
-            # Remove all difference tags from the comparison rows.
-            for n in range(1, len(self.current_rows)):
-                for col, tags in self.tags_container.items():
-                    for tag in tags:
-                        self.record_cells[n][col].tag_remove(tag, "1.0", "end")
-            self.show_hide_diff = False
+            self._add_difference_tags()
+
+    def _add_difference_tags(self) -> None:
+        """Highlight how each record differs from the first one."""
+        self.show_hide_diff = True
+        data = self.loaded_data
+
+        for col in self.columns_to_compare:
+            reference_value = str(data.loc[self.current_rows[0], col])
+
+            for n, row_label in enumerate(self.current_rows[1:], start=1):
+                value = str(data.loc[row_label, col])
+                text = self.record_cells[n][col]
+                spans = diff_spans(reference_value, value)
+
+                for tag_number, (start, end) in enumerate(spans):
+                    tag = f"{col}_diff{tag_number}"
+                    tags = self.tags_container.setdefault(col, [])
+
+                    if tag not in tags:
+                        tags.append(tag)
+                    text.tag_add(tag, f"1.{start}", f"1.{end}")
+                    text.tag_configure(tag, background="yellow", foreground="black")
+
+    def _remove_difference_tags(self) -> None:
+        """Remove the difference highlighting from every record."""
+        for cells in self.record_cells[1:]:
+            for col, tags in self.tags_container.items():
+                for tag in tags:
+                    cells[col].tag_remove(tag, "1.0", "end")
+        self.show_hide_diff = False
 
     def save(self) -> None:
         """Save the current progress without closing the application."""
@@ -969,16 +967,15 @@ class ClericalApp(tk.Tk):
 
         Returns
         -------
-        ``False`` if the file could not be written because it is open in
-        another program.
+        ``True`` if the file was saved, or ``False`` if it could not be
+        written because it is open in another program.
         """
-        target = self.paths.completed if self.is_finished else self.paths.working
-        previous = (
-            self.saved_path if self.saved_path is not None else self.paths.working
-        )
+        paths = self.loaded_paths
+        target = paths.completed if self.is_finished else paths.working
+        previous = self.saved_path if self.saved_path is not None else paths.working
 
         try:
-            self.data.to_csv(target, index=False)
+            self.loaded_data.to_csv(target, index=False)
 
             if previous != target:
                 previous.unlink(missing_ok=True)
@@ -999,10 +996,11 @@ class ClericalApp(tk.Tk):
         # A new file, or one that was already DONE, goes back to its
         # original name because nothing on disk has changed. Only a file
         # that was already in progress keeps its in-progress name.
-        was_done = self.paths.original.stem.endswith(DONE_SUFFIX)
+        paths = self.loaded_paths
+        was_done = paths.original.stem.endswith(DONE_SUFFIX)
 
         if self.saved_path is None and (not self.is_resumed or was_done):
-            self._release_file(self.paths)
+            self._release_file(paths)
 
     def on_exit(self) -> None:
         """Ask whether to save the current session before quitting."""
@@ -1019,9 +1017,7 @@ class ClericalApp(tk.Tk):
         self.is_resumed = False
         self.saved_path = None
         self.selected_ids = ""
-        self.undecided_rows.clear()
         self.tags_container = {}
-        self.comparison_values = {}
         self.columns_to_compare = []
         self.show_hide_diff = False
         self.update_gui()
