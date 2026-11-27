@@ -358,6 +358,13 @@ class ClericalApp(tk.Tk):
         """Claim, read, validate, and display the chosen file."""
         paths = resolve_session_paths(chosen_path, getpass.getuser())
 
+        if paths.working != paths.original and paths.working.exists():
+            messagebox.showerror(
+                "File already in use",
+                f"An in-progress file already exists:\n{paths.working}",
+            )
+            return
+
         # Renaming first claims the file for this user, and fails if the
         # file is open in another program.
         if paths.working != paths.original:
