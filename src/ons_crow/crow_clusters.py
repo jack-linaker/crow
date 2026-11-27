@@ -144,6 +144,22 @@ def format_font(size: int, *, bold: bool = False) -> str:
     return f"Helvetica {size}{weight}"
 
 
+def release_file_from_paths(paths: SessionPaths) -> bool:
+    """Undo the in-progress rename.
+
+    Returns
+    -------
+    ``True`` if the file was released, otherwise ``False``.
+    """
+    if paths.working == paths.original or not paths.working.exists():
+        return True
+    if paths.original.exists():
+        return False
+
+    paths.working.rename(paths.original)
+    return True
+
+
 class Crow(tk.Tk):
     """A window that allows users to clerically review records.
 
@@ -492,24 +508,9 @@ class Crow(tk.Tk):
         self.show_hide_diff = False
         self.update_gui()
 
-    @staticmethod
-    def _release_file_from_paths(paths: SessionPaths) -> bool:
-        """Undo the in-progress rename.
-
-        Returns
-        -------
-        ``True`` if the file was released, otherwise ``False``.
-        """
-        if paths.working == paths.original or not paths.working.exists():
-            return True
-        if paths.original.exists():
-            return False
-        paths.working.rename(paths.original)
-        return True
-
     def _release_file(self, paths: SessionPaths) -> None:
         """Restore the original filename if it is available."""
-        if not self._release_file_from_paths(paths):
+        if not release_file_from_paths(paths):
             messagebox.showwarning(
                 "Could not restore filename",
                 "The original filename is already in use. The file remains at:\n"
