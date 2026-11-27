@@ -94,7 +94,7 @@ def diff_spans(reference: str, value: str) -> list[tuple[int, int]]:
     return spans
 
 
-class ClericalApp(tk.Tk):
+class Crow(tk.Tk):
     """A window that allows users to clerically review records.
 
     The app starts with no file loaded. A file is chosen from the File
@@ -102,7 +102,7 @@ class ClericalApp(tk.Tk):
     """
 
     def __init__(self, settings: configparser.ConfigParser) -> None:
-        """Initialise the ClericalApp with no file loaded."""
+        """Initialise the Crow app with no file loaded."""
         super().__init__()
         self.settings = settings
 
@@ -1015,7 +1015,7 @@ def main(config_path: str | Path = "config_clusters.ini") -> None:
     config_path = Path(config_path)
     settings = CaseSensitiveConfigParser()
     found = settings.read(config_path)
-    app = ClericalApp(settings)
+    app = Crow(settings)
 
     if not found:
         # Show the error once the window exists, so it has a parent.
