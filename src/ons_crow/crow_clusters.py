@@ -109,6 +109,7 @@ class ClericalApp(tk.Tk):
         # State that only exists once a file has been loaded.
         self.paths: SessionPaths | None = None
         self.data: pd.DataFrame | None = None
+        self.saved_data: pd.DataFrame | None = None
         self.current_cluster = 0
         self.n_clusters = 0
         self.current_rows: list[int] = []
@@ -276,6 +277,13 @@ class ClericalApp(tk.Tk):
         """Map each CSV column name to its display heading."""
         return dict(self.settings["column_mapping"])
 
+    @property
+    def has_unsaved_changes(self) -> bool:
+        """Whether the loaded data differs from its last saved state."""
+        return self.data is not None and (
+            self.saved_data is None or not self.data.equals(self.saved_data)
+        )
+
     @override
     def report_callback_exception(
         self,
@@ -320,13 +328,17 @@ class ClericalApp(tk.Tk):
         self.load_file(chosen_path)
 
     def _ask_to_save(self) -> bool:
-        """Ask whether to save the loaded file, then save or discard it.
+        """Ask whether to save the loaded file.
 
         Returns
         -------
         ``False`` if the user cancelled or the save failed, in which
         case the current file should stay loaded.
         """
+        if not self.has_unsaved_changes:
+            self._discard_session()
+            return True
+
         should_save = messagebox.askyesnocancel(
             "Save current file?",
             "Do you want to save your progress before closing this session?",
@@ -338,8 +350,8 @@ class ClericalApp(tk.Tk):
 
         if should_save:
             return self._save()
-        self._discard_session()
 
+        self._discard_session()
         return True
 
     def _validate_data(self, data: pd.DataFrame) -> str | None:
@@ -435,6 +447,7 @@ class ClericalApp(tk.Tk):
         if self.comment_box_enabled and "Comments" not in data.columns:
             data["Comments"] = ""
         self.data = data
+        self.saved_data = data.copy(deep=True)
         self.paths = paths
         self.is_resumed = is_resumed
         self.saved_path = None
@@ -925,7 +938,6 @@ class ClericalApp(tk.Tk):
 
         try:
             self.loaded_data.to_csv(target, index=False)
-
             if previous != target:
                 previous.unlink(missing_ok=True)
         except PermissionError:
@@ -934,10 +946,10 @@ class ClericalApp(tk.Tk):
                 "Please close that program.",
                 parent=self,
             )
-
             return False
-        self.saved_path = target
 
+        self.saved_path = target
+        self.saved_data = self.loaded_data.copy(deep=True)
         return True
 
     def _discard_session(self) -> None:
@@ -960,6 +972,7 @@ class ClericalApp(tk.Tk):
         """Unload the current file and show the empty window again."""
         self.paths = None
         self.data = None
+        self.saved_data = None
         self.current_cluster = 0
         self.n_clusters = 0
         self.current_rows = []
