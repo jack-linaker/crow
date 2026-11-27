@@ -727,6 +727,9 @@ class ClericalApp(tk.Tk):
         self.file_menu.entryconfig(
             "Save", state="normal" if self.data is not None else "disabled"
         )
+        self.file_menu.entryconfig(
+            "Close", state="normal" if self.data is not None else "disabled"
+        )
 
         for frame in (self.button_frame, self.record_frame, self.tool_frame):
             for widget in frame.winfo_children():
