@@ -467,7 +467,7 @@ class ClericalApp(tk.Tk):
         return data.index[data["cluster_sequential_number"] == cluster].to_list()
 
     @staticmethod
-    def _release_file(paths: SessionPaths) -> bool:
+    def _release_file_from_paths(paths: SessionPaths) -> bool:
         """Undo the in-progress rename.
 
         Returns
@@ -480,6 +480,16 @@ class ClericalApp(tk.Tk):
             return False
         paths.working.rename(paths.original)
         return True
+
+    def _release_file(self, paths: SessionPaths) -> None:
+        """Restore the original filename if it is available."""
+        if not self._release_file_from_paths(paths):
+            messagebox.showwarning(
+                "Could not restore filename",
+                "The original filename is already in use. The file remains at:\n"
+                f"{paths.working}",
+                parent=self,
+            )
 
     def _show_file_in_use(self) -> None:
         """Tell the user the chosen file is open elsewhere."""
