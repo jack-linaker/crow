@@ -295,7 +295,7 @@ class ClericalApp(tk.Tk):
         Spaces are removed before each entry is split on commas.
         """
         entries = self.settings[section]
-        return [entries[key].replace(" ", "").split(",")[0] for key in entries]
+        return [entries[key].split(",")[0].strip() for key in entries]
 
     def _font(self, *, bold: bool = False) -> str:
         """Get the font to use at the current text size."""
