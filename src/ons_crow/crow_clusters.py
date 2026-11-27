@@ -235,7 +235,7 @@ class ClericalApp(tk.Tk):
     @property
     def record_id_col(self) -> str:
         """The name of the column holding the unique record IDs."""
-        return self.settings["record_id_col"]["record_id"]
+        return self.settings["id_columns"]["record_id"]
 
     @property
     def comment_box_enabled(self) -> bool:
@@ -400,7 +400,7 @@ class ClericalApp(tk.Tk):
 
         # Create a sequential cluster ID number from the cluster ID
         # variable.
-        cluster_var = self.settings["cluster_id_number"]["cluster_id"]
+        cluster_var = self.settings["id_columns"]["cluster_id"]
         cluster_codes, unique_clusters = pd.factorize(data[cluster_var])
         data["cluster_sequential_number"] = cluster_codes
 
