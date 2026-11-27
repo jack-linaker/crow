@@ -945,7 +945,9 @@ class ClericalApp(tk.Tk):
             return False
 
         try:
-            self.loaded_data.to_csv(target, index=False)
+            self.loaded_data.drop(columns="cluster_sequential_number").to_csv(
+                target, index=False
+            )
             if previous != target:
                 previous.unlink(missing_ok=True)
         except PermissionError:
