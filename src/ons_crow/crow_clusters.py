@@ -133,6 +133,11 @@ def validate_data(
     return "\n".join(errors) or None
 
 
+def rows_in_cluster(data: pd.DataFrame, cluster: int) -> list[int]:
+    """Get the row labels of the records in a cluster."""
+    return data.index[data["__cluster_sequential_number"] == cluster].to_list()
+
+
 class Crow(tk.Tk):
     """A window that allows users to clerically review records.
 
@@ -483,14 +488,9 @@ class Crow(tk.Tk):
         else:
             self.current_cluster = self.n_clusters
 
-        self.current_rows = self._rows_in_cluster(self.current_cluster)
+        self.current_rows = rows_in_cluster(self.loaded_data, self.current_cluster)
         self.show_hide_diff = False
         self.update_gui()
-
-    def _rows_in_cluster(self, cluster: int) -> list[int]:
-        """Get the row labels of the records in a cluster."""
-        data = self.loaded_data
-        return data.index[data["__cluster_sequential_number"] == cluster].to_list()
 
     @staticmethod
     def _release_file_from_paths(paths: SessionPaths) -> bool:
@@ -856,7 +856,7 @@ class Crow(tk.Tk):
         # its finished state.
         if self.current_num_cluster_decisions() == len(self.current_rows):
             self.current_cluster += 1
-            self.current_rows = self._rows_in_cluster(self.current_cluster)
+            self.current_rows = rows_in_cluster(self.loaded_data, self.current_cluster)
 
         self.update_gui()
 
@@ -881,7 +881,7 @@ class Crow(tk.Tk):
         # cluster.
         if self.current_num_cluster_decisions() == 0:
             self.current_cluster -= 1
-            self.current_rows = self._rows_in_cluster(self.current_cluster)
+            self.current_rows = rows_in_cluster(self.loaded_data, self.current_cluster)
 
         # Reset the cluster's decisions and comments to empty strings.
         data = self.loaded_data
