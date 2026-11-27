@@ -17,6 +17,7 @@ import pandas as pd
 IN_PROGRESS_SUFFIX = "_IN_PROGRESS"
 DONE_SUFFIX = "_DONE"
 DEFAULT_FONT_SIZE = 10
+MIN_RECORDS_FOR_MATCH = 2
 
 
 class SessionPaths(NamedTuple):
@@ -759,66 +760,52 @@ class ClericalApp(tk.Tk):
             ``True`` if the match button was pressed, ``False`` if the
             no more matches button was pressed.
         """
-        # Create a list of checkboxes ticked by the user.
-        checkboxes_selected = self.selected_ids.split(",")
-
         if is_match:
-            # For each record in the current cluster.
-            for i in self.current_rows:
-                # If 1 or 0 records are selected, present user with
-                # warning.
-                if len(checkboxes_selected) <= 2:
-                    messagebox.showwarning(
-                        message="Two or more records must be selected to make a match",
-                        parent=self,
-                    )
-                    break
-
-                # Otherwise if the match column is currently empty.
-                if self.data.loc[i, "Match"] == "":
-                    # If a record is selected by checkbutton.
-                    if self.data[self.record_id_col][i] in self.selected_ids:
-                        # Append currently selected records' record IDs
-                        # to the match column.
-                        self.data.loc[i, "Match"] = self.selected_ids
-
-                        # Remove matched records in cluster from list of
-                        # those not yet matched.
-                        try:
-                            self.undecided_rows.remove(i)
-
-                        # For cases where matched records have already
-                        # been removed (big clusters).
-                        except ValueError:
-                            pass
-
-                        # If comment box specified in config.
-                        if self.comment_box_enabled:
-                            # For each row where checkbox selected,
-                            # append the comment box contents.
-                            self.data.loc[i, "Comments"] = self.comment_entry.get()
-
-                    # Append those not selected by checkbutton to list
-                    # of those not yet matched.
-                    else:
-                        self.undecided_rows.append(i)
-
-            # If there are 1 or 0 records remaining without matching
-            # decisions.
-            if (len(self.current_rows) - self.current_num_cluster_decisions()) <= 1:
-                # For this remaining record, mark as a non-match.
-                for i in self.undecided_rows:
-                    self.data.loc[i, "Match"] = "No match in cluster"
+            self._record_match()
         else:
-            # Mark each record in cluster that has a null match decision
-            # as a non-match.
-            for i in self.current_rows:
-                if self.data.loc[i, "Match"] == "":
-                    self.data.loc[i, "Match"] = "No match in cluster"
+            self._record_no_match()
 
-                    # If comment box specified in config.
-                    if self.comment_box_enabled:
-                        self.data.loc[i, "Comments"] = self.comment_entry.get()
+    def _record_no_match(self) -> None:
+        """Mark every undecided record in the cluster as a non-match."""
+        data = self.loaded_data
+
+        for i in self.current_rows:
+            if data.loc[i, "Match"] == "":
+                data.loc[i, "Match"] = "No match in cluster"
+
+                if self.comment_box_enabled:
+                    data.loc[i, "Comments"] = self.comment_entry.get()
+
+    def _record_match(self) -> None:
+        """Record the ticked records as a match."""
+        selected_ids = {r for r in self.selected_ids.split(",") if r}
+
+        if len(selected_ids) < MIN_RECORDS_FOR_MATCH:
+            messagebox.showwarning(
+                message="Two or more records must be selected to make a match.",
+                parent=self,
+            )
+            return
+
+        data = self.loaded_data
+        record_ids = data[self.record_id_col]
+        undecided_rows: list[int] = []
+
+        for i in self.current_rows:
+            if data.loc[i, "Match"] != "":
+                continue
+
+            if record_ids[i] in selected_ids:
+                data.loc[i, "Match"] = self.selected_ids
+
+                if self.comment_box_enabled:
+                    data.loc[i, "Comments"] = self.comment_entry.get()
+            else:
+                undecided_rows.append(i)
+
+        # A single record left over has nothing to match with.
+        if len(undecided_rows) == 1:
+            data.loc[undecided_rows[0], "Match"] = "No match in cluster"
 
     def update_index(self, *, is_match: bool) -> None:
         """Record the decision, then move on to the next cluster if done.
