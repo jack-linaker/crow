@@ -900,6 +900,14 @@ class ClericalApp(tk.Tk):
         target = paths.completed if self.is_finished else paths.working
         previous = self.saved_path or paths.working
 
+        if target.exists() and target != previous:
+            messagebox.showerror(
+                "File already exists",
+                f"Cannot save because this file already exists:\n{target}",
+                parent=self,
+            )
+            return False
+
         try:
             self.loaded_data.to_csv(target, index=False)
 
