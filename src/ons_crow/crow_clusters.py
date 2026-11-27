@@ -5,7 +5,6 @@ file.
 """
 
 import configparser
-import getpass
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -37,7 +36,7 @@ class CaseSensitiveConfigParser(configparser.ConfigParser):
         return optionstr
 
 
-def resolve_session_paths(chosen_path: str | Path, username: str) -> SessionPaths:
+def resolve_session_paths(chosen_path: str | Path) -> SessionPaths:
     """Work out the working and completed paths for a chosen file.
 
     No files are touched.
@@ -46,27 +45,18 @@ def resolve_session_paths(chosen_path: str | Path, username: str) -> SessionPath
     ----------
     chosen_path
         The path to the CSV chosen by the user.
-    username
-        The username of the person running the app.
 
     Returns
     -------
     The original, working, and completed paths for the session.
     """
     original = Path(chosen_path)
-    stem = original.stem
+    base_name = original.stem
 
     for suffix in (IN_PROGRESS_SUFFIX, DONE_SUFFIX):
-        if stem.endswith(suffix):
-            # Resuming a previous session; add this user if it isn't
-            # theirs.
-            base_name = stem.removesuffix(suffix)
-
-            if username not in base_name:
-                base_name += f"_{username}"
+        if base_name.endswith(suffix):
+            base_name = base_name.removesuffix(suffix)
             break
-    else:
-        base_name = f"{stem}_{username}"
 
     return SessionPaths(
         original=original,
@@ -316,17 +306,18 @@ class ClericalApp(tk.Tk):
         If a file is already loaded, the user is first asked whether to
         save it.
         """
+        chosen_path = filedialog.askopenfilename(
+            parent=self, filetypes=[("CSV files", "*.csv")]
+        )
+        if not chosen_path:
+            return
+
         if self.data is not None:
             if not self._ask_to_save():
                 return
             self._clear_session()
 
-        chosen_path = filedialog.askopenfilename(
-            parent=self, filetypes=[("CSV files", "*.csv")]
-        )
-
-        if chosen_path:
-            self.load_file(chosen_path)
+        self.load_file(chosen_path)
 
     def _ask_to_save(self) -> bool:
         """Ask whether to save the loaded file, then save or discard it.
@@ -390,7 +381,7 @@ class ClericalApp(tk.Tk):
 
     def load_file(self, chosen_path: str | Path) -> None:
         """Claim, read, validate, and display the chosen file."""
-        paths = resolve_session_paths(chosen_path, getpass.getuser())
+        paths = resolve_session_paths(chosen_path)
 
         if paths.working != paths.original and paths.working.exists():
             messagebox.showerror(
@@ -399,8 +390,8 @@ class ClericalApp(tk.Tk):
             )
             return
 
-        # Renaming first claims the file for this user, and fails if the
-        # file is open in another program.
+        # Renaming first claims the file and fails if the file is open
+        # in another program.
         if paths.working != paths.original:
             try:
                 paths.original.rename(paths.working)
