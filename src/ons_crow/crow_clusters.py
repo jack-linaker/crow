@@ -120,34 +120,64 @@ class ClericalApp(tk.Tk):
         self.selected_ids = ""
         self.match_done: ttk.Label | None = None
 
+        # Create the text size component.
+        self.text_size = DEFAULT_FONT_SIZE
+        self.text_bold_boolean = 0
+        self.text_bold = ""
+
+        # SHOW/HIDE DIFFERENCES CLASS VARIABLES
+        # Toggle on and off.
+        self.show_hide_diff = False
+
+        # A container to hold the names of all their tags.
+        self.tags_container: dict[str, list[str]] = {}
+
+        # A list of all the columns that need comparing.
+        self.columns_to_compare: list[str] = []
+
+        # The widgets for the records currently on screen, rebuilt on
+        # every redraw. record_cells[v] maps a column name to the Text
+        # widget for the v-th record in the cluster.
+        self.record_cells: list[dict[str, tk.Text]] = []
+        self.row_check_vars: list[tk.IntVar] = []
+        self.row_checkbuttons: list[tk.Checkbutton] = []
+
         # Set the window title.
         self.title("Crow")
 
-        # Create the menu bar.
+        # Create a protocol for if user presses the 'X' (top right).
+        self.protocol("WM_DELETE_WINDOW", self.on_exit)
+
+        self.style = ttk.Style()
+        self.style.configure(".", font=("Helvetica", f"{self.text_size}"))
+
+        self._build_menu()
+        self._build_layout()
+        self.draw_tool_frame()
+        self.draw_record_frame()
+        self.draw_button_frame()
+
+    def _build_menu(self) -> None:
+        """Create the menu bar and its keyboard shortcuts."""
         self.menu_bar = tk.Menu(self)
-        self.config(menu=self.menu_bar)
+        self.configure(menu=self.menu_bar)
         self.file_menu = tk.Menu(self.menu_bar, tearoff=False)
         self.menu_bar.add_cascade(label="File", menu=self.file_menu)
         self.file_menu.add_command(
-            label="Open",
-            command=self.open_file,
-            accelerator="Ctrl+O",
+            label="Open", command=self.open_file, accelerator="Ctrl+O"
         )
         self.file_menu.add_command(
-            label="Save",
-            command=self.save,
-            accelerator="Ctrl+S",
-            state="disabled",
+            label="Save", command=self.save, accelerator="Ctrl+S", state="disabled"
         )
         self.file_menu.add_separator()
         self.file_menu.add_command(
-            label="Quit",
-            command=self.on_exit,
-            accelerator="Alt+F4",
+            label="Quit", command=self.on_exit, accelerator="Alt+F4"
         )
         self.bind("<Control-o>", lambda _event: self.open_file() or "break")
         self.bind("<Control-s>", lambda _event: self.save() or "break")
 
+    def _build_layout(self) -> None:
+        """Create the window size, frames, canvas, and scrollbars."""
         # Set the window size to 90% of screen width and 50% of screen
         # height.
         width = int(self.winfo_screenwidth() * 0.9)
@@ -207,36 +237,6 @@ class ClericalApp(tk.Tk):
         # Create the button frame.
         self.button_frame = ttk.Frame(self)
         self.button_frame.grid(row=2, column=0, columnspan=1, padx=10, pady=10)
-
-        # Create a protocol for if user presses the 'X' (top right).
-        self.protocol("WM_DELETE_WINDOW", self.on_exit)
-
-        # Create the text size component.
-        self.text_size = DEFAULT_FONT_SIZE
-        self.text_bold_boolean = 0
-        self.text_bold = ""
-        self.style = ttk.Style()
-        self.style.configure(".", font=("Helvetica", f"{self.text_size}"))
-
-        # SHOW/HIDE DIFFERENCES CLASS VARIABLES
-        # Toggle on and off.
-        self.show_hide_diff = False
-
-        # A container to hold the names of all their tags.
-        self.tags_container: dict[str, list[str]] = {}
-
-        # A list of all the columns that need comparing.
-        self.columns_to_compare: list[str] = []
-
-        # The widgets for the records currently on screen, rebuilt on
-        # every redraw. record_cells[v] maps a column name to the Text
-        # widget for the v-th record in the cluster.
-        self.record_cells: list[dict[str, tk.Text]] = []
-        self.row_check_vars: list[tk.IntVar] = []
-        self.row_checkbuttons: list[tk.Checkbutton] = []
-        self.draw_tool_frame()
-        self.draw_record_frame()
-        self.draw_button_frame()
 
     @property
     def record_id_col(self) -> str:
