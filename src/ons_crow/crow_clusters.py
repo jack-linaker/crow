@@ -320,6 +320,14 @@ class ClericalApp(tk.Tk):
         if not chosen_path:
             return
 
+        if self.paths is not None:
+            chosen_paths = resolve_session_paths(chosen_path)
+
+            # Do nothing is the selected file belongs to the current
+            # session.
+            if chosen_paths.working.resolve() == self.paths.working.resolve():
+                return
+
         if self.data is not None:
             if not self._ask_to_save():
                 return
