@@ -28,6 +28,15 @@ class SessionPaths(NamedTuple):
     completed: Path
 
 
+class CaseSensitiveConfigParser(configparser.ConfigParser):
+    """A ConfigParser that preserves the case of option names."""
+
+    @override
+    def optionxform(self, optionstr: str) -> str:
+        """Return the option name without changing its case."""
+        return optionstr
+
+
 def resolve_session_paths(chosen_path: str | Path, username: str) -> SessionPaths:
     """Work out the working and completed paths for a chosen file.
 
@@ -236,7 +245,7 @@ class ClericalApp(tk.Tk):
     @property
     def record_columns(self) -> list[str]:
         """The data columns shown for each record, in display order."""
-        return self._config_names("column_file_info_and_order")
+        return list(self.column_mapping)
 
     @property
     def is_finished(self) -> bool:
@@ -271,6 +280,11 @@ class ClericalApp(tk.Tk):
             raise RuntimeError(msg)
         return self.data
 
+    @property
+    def column_mapping(self) -> dict[str, str]:
+        """Map each CSV column name to its display heading."""
+        return dict(self.settings["column_mapping"])
+
     @override
     def report_callback_exception(
         self,
@@ -288,14 +302,6 @@ class ClericalApp(tk.Tk):
         """Show a start-up error over the main window, then close."""
         messagebox.showerror("Cannot start crow", message, parent=self)
         self.destroy()
-
-    def _config_names(self, section: str) -> list[str]:
-        """Get the first field of each entry in a config section.
-
-        Spaces are removed before each entry is split on commas.
-        """
-        entries = self.settings[section]
-        return [entries[key].split(",")[0].strip() for key in entries]
 
     def _font(self, *, bold: bool = False) -> str:
         """Get the font to use at the current text size."""
@@ -548,7 +554,7 @@ class ClericalApp(tk.Tk):
 
         # Create column header labels and place all them on row 1,
         # column n.
-        headers = self._config_names("column_headers_and_order")
+        headers = list(self.column_mapping.values())
         for n, header in enumerate(headers, start=1):
             header_label = ttk.Label(
                 self.record_frame, text=header, font=self._font(bold=True)
@@ -911,7 +917,7 @@ class ClericalApp(tk.Tk):
 def main(config_path: str | Path = "config_clusters.ini") -> None:
     """Run the cluster version of crow."""
     config_path = Path(config_path)
-    settings = configparser.ConfigParser()
+    settings = CaseSensitiveConfigParser()
     found = settings.read(config_path)
     app = ClericalApp(settings)
 
