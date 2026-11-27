@@ -94,6 +94,45 @@ def diff_spans(reference: str, value: str) -> list[tuple[int, int]]:
     return spans
 
 
+def validate_data(
+    data: pd.DataFrame,
+    *,
+    record_id_col: str,
+    cluster_id_col: str,
+    display_columns: list[str],
+) -> str | None:
+    """Check that the input data contains valid identifiers.
+
+    Returns
+    -------
+    An error message if validation fails, otherwise ``None``.
+    """
+    if data.empty:
+        return "No data found in selected CSV."
+
+    required_columns = {record_id_col, cluster_id_col, *display_columns}
+    missing_columns = required_columns - set(data.columns)
+    if missing_columns:
+        return f"Missing required columns: {', '.join(sorted(missing_columns))}"
+
+    errors = []
+
+    if "__cluster_sequential_number" in data.columns:
+        errors.append(
+            "The input contains a reserved column: __cluster_sequential_number."
+        )
+
+    record_ids = data[record_id_col]
+    if record_ids.eq("").any():
+        errors.append(f"The {record_id_col} column contains blank IDs.")
+    if record_ids.duplicated().any():
+        errors.append(f"The {record_id_col} column contains duplicate IDs.")
+    if data[cluster_id_col].eq("").any():
+        errors.append(f"The {cluster_id_col} column contains blank cluster IDs.")
+
+    return "\n".join(errors) or None
+
+
 class Crow(tk.Tk):
     """A window that allows users to clerically review records.
 
@@ -369,43 +408,6 @@ class Crow(tk.Tk):
         self._discard_session()
         return True
 
-    def _validate_data(self, data: pd.DataFrame) -> str | None:
-        """Check that the input data contains valid identifiers.
-
-        Returns
-        -------
-        An error message if validation fails, otherwise ``None``.
-        """
-        if data.empty:
-            return "No data found in selected CSV."
-
-        cluster_id_col = self.settings["id_columns"]["cluster_id"]
-        required_columns = {
-            self.record_id_col,
-            cluster_id_col,
-            *self.column_mapping.keys(),
-        }
-        missing_columns = required_columns - set(data.columns)
-        if missing_columns:
-            return f"Missing required columns: {', '.join(sorted(missing_columns))}"
-
-        errors = []
-
-        if "cluster_sequential_number" in data.columns:
-            errors.append(
-                "The input contains a reserved column: cluster_sequential_number."
-            )
-
-        record_ids = data[self.record_id_col]
-        if record_ids.eq("").any():
-            errors.append(f"The {self.record_id_col} column contains blank IDs.")
-        if record_ids.duplicated().any():
-            errors.append(f"The {self.record_id_col} column contains duplicate IDs.")
-        if data[cluster_id_col].eq("").any():
-            errors.append(f"The {cluster_id_col} column contains blank cluster IDs.")
-
-        return "\n".join(errors) or None
-
     def load_file(self, chosen_path: str | Path) -> None:
         """Claim, read, validate, and display the chosen file."""
         paths = resolve_session_paths(chosen_path)
@@ -428,7 +430,12 @@ class Crow(tk.Tk):
 
         try:
             data = pd.read_csv(paths.working, dtype=str, keep_default_na=False)
-            error = self._validate_data(data)
+            error = validate_data(
+                data,
+                record_id_col=self.record_id_col,
+                cluster_id_col=self.settings["id_columns"]["cluster_id"],
+                display_columns=self.record_columns,
+            )
             if error:
                 self._release_file(paths)
                 messagebox.showerror("Invalid input file", error, parent=self)
@@ -457,7 +464,7 @@ class Crow(tk.Tk):
         # variable.
         cluster_var = self.settings["id_columns"]["cluster_id"]
         cluster_codes, unique_clusters = pd.factorize(data[cluster_var])
-        data["cluster_sequential_number"] = cluster_codes
+        data["__cluster_sequential_number"] = cluster_codes
 
         if self.comment_box_enabled and "Comments" not in data.columns:
             data["Comments"] = ""
@@ -483,7 +490,7 @@ class Crow(tk.Tk):
     def _rows_in_cluster(self, cluster: int) -> list[int]:
         """Get the row labels of the records in a cluster."""
         data = self.loaded_data
-        return data.index[data["cluster_sequential_number"] == cluster].to_list()
+        return data.index[data["__cluster_sequential_number"] == cluster].to_list()
 
     @staticmethod
     def _release_file_from_paths(paths: SessionPaths) -> bool:
@@ -963,7 +970,7 @@ class Crow(tk.Tk):
             return False
 
         try:
-            self.loaded_data.drop(columns="cluster_sequential_number").to_csv(
+            self.loaded_data.drop(columns="__cluster_sequential_number").to_csv(
                 target, index=False
             )
             if previous != target:
