@@ -17,6 +17,11 @@ IN_PROGRESS_SUFFIX = "_IN_PROGRESS"
 DONE_SUFFIX = "_DONE"
 DEFAULT_FONT_SIZE = 10
 MIN_RECORDS_FOR_MATCH = 2
+REQUIRED_CONFIG = {
+    "custom_settings": ("comment_box", "comment_values"),
+    "column_mapping": (),
+    "id_columns": ("cluster_id", "record_id"),
+}
 
 
 class SessionPaths(NamedTuple):
@@ -29,6 +34,10 @@ class SessionPaths(NamedTuple):
 
 class CaseSensitiveConfigParser(configparser.ConfigParser):
     """A ConfigParser that preserves the case of option names."""
+
+    def __init__(self) -> None:
+        """Create the parser with ``%`` interpolation switched off."""
+        super().__init__(interpolation=None)
 
     @override
     def optionxform(self, optionstr: str) -> str:
@@ -94,6 +103,39 @@ def diff_spans(reference: str, value: str) -> list[tuple[int, int]]:
     return spans
 
 
+def validate_config(settings: configparser.ConfigParser) -> str | None:
+    """Check that the configuration has everything crow needs.
+
+    Returns
+    -------
+    An error message if the configuration is invalid, otherwise
+    ``None``.
+    """
+    errors = []
+
+    for section, options in REQUIRED_CONFIG.items():
+        if not settings.has_section(section):
+            errors.append(f"Missing section: [{section}]")
+            continue
+
+        errors.extend(
+            f"Missing option '{option}' in [{section}]"
+            for option in options
+            if not settings.has_option(section, option)
+        )
+
+    if not errors:
+        if not settings["column_mapping"]:
+            errors.append("[column_mapping] must list at least one column.")
+
+        try:
+            settings.getboolean("custom_settings", "comment_box")
+        except ValueError:
+            errors.append("comment_box must be 1/0, yes/no, or true/false.")
+
+    return "\n".join(errors) or None
+
+
 def validate_data(
     data: pd.DataFrame,
     *,
@@ -123,6 +165,8 @@ def validate_data(
         )
 
     record_ids = data[record_id_col]
+    if record_ids.str.contains(",", regex=False).any():
+        errors.append(f"The {record_id_col} column contains IDs with commas.")
     if record_ids.eq("").any():
         errors.append(f"The {record_id_col} column contains blank IDs.")
     if record_ids.duplicated().any():
@@ -305,7 +349,7 @@ class Crow(tk.Tk):
     @property
     def comment_box_enabled(self) -> bool:
         """Whether the config asks for a comment box."""
-        return bool(int(self.settings["custom_settings"]["comment_box"]))
+        return self.settings.getboolean("custom_settings", "comment_box")
 
     @property
     def record_columns(self) -> list[str]:
@@ -390,9 +434,12 @@ class Crow(tk.Tk):
         if self.paths is not None:
             chosen_paths = resolve_session_paths(chosen_path)
 
-            # Do nothing is the selected file belongs to the current
+            # Do nothing if the selected file belongs to the current
             # session.
             if chosen_paths.working.resolve() == self.paths.working.resolve():
+                messagebox.showinfo(
+                    "Already open", "That file is already open.", parent=self
+                )
                 return
 
         if self.data is not None:
@@ -437,6 +484,7 @@ class Crow(tk.Tk):
             messagebox.showerror(
                 "File already in use",
                 f"An in-progress file already exists:\n{paths.working}",
+                parent=self,
             )
             return
 
@@ -732,9 +780,9 @@ class Crow(tk.Tk):
                 row=1, column=1, columnspan=3, sticky="sew", padx=5, pady=5
             )
             comment_values = self.settings["custom_settings"]["comment_values"]
-
-            if comment_values:
-                self.comment_entry["values"] = comment_values.split(",")
+            options = [v.strip() for v in comment_values.split(",") if v.strip()]
+            if options:
+                self.comment_entry["values"] = options
 
     def update_gui(self) -> None:
         """Redraw everything from the current state."""
@@ -814,14 +862,20 @@ class Crow(tk.Tk):
                 if self.comment_box_enabled:
                     data.loc[i, "Comments"] = self.comment_entry.get()
 
-    def _record_match(self, ticked_ids: list[str]) -> None:
-        """Record the ticked records as a match."""
+    def _record_match(self, ticked_ids: list[str]) -> bool:
+        """Record the ticked records as a match.
+
+        Returns
+        -------
+        ``False`` if too few records were ticked, in which case nothing
+        is recorded.
+        """
         if len(ticked_ids) < MIN_RECORDS_FOR_MATCH:
             messagebox.showwarning(
                 message="Two or more records must be selected to make a match.",
                 parent=self,
             )
-            return
+            return False
 
         match_text = "".join(f"{record_id}," for record_id in ticked_ids)
         data = self.loaded_data
@@ -844,6 +898,8 @@ class Crow(tk.Tk):
         if len(undecided_rows) == 1:
             data.loc[undecided_rows[0], "Match"] = "No match in cluster"
 
+        return True
+
     def update_index(self, *, is_match: bool) -> None:
         """Record the decision and move on to the next cluster if done.
 
@@ -854,7 +910,9 @@ class Crow(tk.Tk):
             no more matches button was pressed.
         """
         if is_match:
-            self._record_match(self._ticked_record_ids())
+            # Leave the screen alone so the ticks and comment are kept.
+            if not self._record_match(self._ticked_record_ids()):
+                return
         else:
             self._record_no_match()
 
@@ -980,8 +1038,6 @@ class Crow(tk.Tk):
             self.loaded_data.drop(columns="__cluster_sequential_number").to_csv(
                 target, index=False
             )
-            if previous != target:
-                previous.unlink(missing_ok=True)
         except PermissionError:
             messagebox.showwarning(
                 message="This clerical sample is already open in another program. "
@@ -990,8 +1046,19 @@ class Crow(tk.Tk):
             )
             return False
 
+        # The new file is on disk, so record that before tidying up.
         self.saved_path = target
         self.saved_data = self.loaded_data.copy(deep=True)
+
+        if previous != target:
+            try:
+                previous.unlink(missing_ok=True)
+            except PermissionError:
+                messagebox.showwarning(
+                    message="Saved, but the old file could not be removed "
+                    f"because it is open in another program:\n{previous}",
+                    parent=self,
+                )
         return True
 
     def _discard_session(self) -> None:
@@ -1028,15 +1095,23 @@ def main(config_path: str | Path = "config_clusters.ini") -> None:
     """Run the cluster version of crow."""
     config_path = Path(config_path)
     settings = CaseSensitiveConfigParser()
-    found = settings.read(config_path)
+    error: str | None = None
+
+    try:
+        found = settings.read(config_path)
+    except configparser.Error as exc:
+        error = f"Could not read the configuration file:\n{exc}"
+    else:
+        if not found:
+            error = f"Could not find the configuration file:\n{config_path.resolve()}"
+        else:
+            error = validate_config(settings)
+
     app = Crow(settings)
 
-    if not found:
+    if error:
         # Show the error once the window exists, so it has a parent.
-        app.after_idle(
-            app.abort_startup,
-            f"Could not find the configuration file:\n{config_path.resolve()}",
-        )
+        app.after_idle(app.abort_startup, error)
     app.mainloop()
 
 
